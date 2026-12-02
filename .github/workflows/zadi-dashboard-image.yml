@@ -5,7 +5,7 @@ on:
       - 'mochilab-zadi-dashboard/**'
       - '.github/workflows/zadi-dashboard-image.yml'
   push:
-    branches: [main, review/zadi-dashboard]
+    branches: [main, review/zadi-dashboard, 'review/zadi-dashboard-*']
     paths:
       - 'mochilab-zadi-dashboard/app/**'
       - 'mochilab-zadi-dashboard/checks/**'

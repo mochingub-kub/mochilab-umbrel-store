@@ -7,14 +7,6 @@ import {UploadError} from '../phase3/uploads.mjs';
 
 const pages=['products','channels','marketing'];
 const prefix='/api/marketing-imports';
-const importBox=`<section class="panel" id="marketing-import" style="margin-top:16px">
-  <h2>ข้อมูลการตลาด</h2>
-  <form class="phone-hide" style="margin:8px 0 12px"><label class="upload-button">เลือกไฟล์ Analytics
-  <input type="file" accept=".xlsx" aria-label="เลือกไฟล์การตลาด"></label>
-  <p class="meta">TikTok Product Analytics หรือ Shopee Shop Stats · .xlsx สูงสุด 8 MB</p></form>
-  <p role="status"></p><div id="marketing-preview" class="phone-hide"></div>
-  <details><summary>ประวัตินำเข้าการตลาด</summary><div id="marketing-history"></div></details>
-  </section>`;
 const read=x=>readFileSync(new URL(x,import.meta.url),'utf8');
 function readSnapshot(db,operation) {
   db.exec('BEGIN');
@@ -32,21 +24,15 @@ export function installAnalyticsFiles(files) {
   files.set('/analytics-page.mjs',['text/javascript',read('./analytics-page.mjs')]);
   files.set('/analytics-view.mjs',['text/javascript',read('./view.mjs')]);
   files.set('/phase3/data-view.mjs',['text/javascript',read('../phase3/data-view.mjs')]);
-  files.set('/marketing-import.mjs',['text/javascript',read('./marketing-import.mjs')]);
   for (const path of ['/','/data']) {
     const [type,page]=files.get(path);
-    let html=nav(page.toString(),path);
-    if (path==='/data') {
-      html=html.replace('</main>',importBox+'</main>')
-        .replace('</body>','<script type="module" src="/marketing-import.mjs"></script></body>');
-    }
-    files.set(path,[type,html]);
+    files.set(path,[type,nav(page.toString(),path)]);
   }
 }
 
-export function connectAnalytics(store,files) {
+export function connectAnalytics(store,files,marketing=new Marketing(store)) {
   installAnalyticsFiles(files);
-  return analyticsRoute(store.db,new Marketing(store));
+  return analyticsRoute(store.db,marketing);
 }
 
 export function analyticsRoute(db,marketing) {
@@ -57,14 +43,21 @@ export function analyticsRoute(db,marketing) {
         const data=readSnapshot(db,()=>{
           if(page!=='marketing') return (page==='products'?productsReport:channelsReport)(db,salesPeriod(db,url));
           const current=marketing.report(url),priorUrl=new URL(url);
+          const {from,to}=current.period;
+          const nextDay=new Date(Date.parse(to)+86400000);
+          const calendarComparison=from.endsWith('-01')&&from.slice(0,7)===to.slice(0,7)&&
+            (nextDay.getUTCDate()===1||url.searchParams.get('compare')==='calendar-month');
           const previous=precedingPeriod(current.period);
+          if (calendarComparison) previous.from=previous.to.slice(0,7)+'-01';
           priorUrl.search=new URLSearchParams(previous);
           let old;
           try { old=marketing.report(priorUrl); }
           catch(error) { if(!(error instanceof MarketingError)) throw error; }
           const comparable=old&&current.coverage.missingDays===0&&old.coverage.missingDays===0&&
             current.ordersBasis===old.ordersBasis&&current.gmvBasis===old.gmvBasis;
-          return {...current,previous,comparison:comparable?old.summary:null,previousCoveredDays:old?.coverage.coveredDays??null};
+          return {...current,previous,calendarComparison,comparison:comparable?old.summary:null,
+            previousSummary:old?.summary??null,previousCoveredDays:old?.coverage.coveredDays??null,
+            previousRequestedDays:old?.coverage.requestedDays??null};
         });
         return json(res,200,data);
       }

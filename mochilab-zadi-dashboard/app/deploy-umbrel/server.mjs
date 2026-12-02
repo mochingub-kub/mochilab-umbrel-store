@@ -6,6 +6,7 @@ import {Store} from '../phase1/store.mjs';
 import {overview,lengthOf,rangeSummary} from '../phase1/report.mjs';
 import {connectUploads} from '../phase3/http.mjs';
 import {connectAnalytics} from '../phase4/http.mjs';
+import {Marketing} from '../phase4/marketing.mjs';
 import {connectOperations} from '../phase4b/http.mjs';
 import {CHANNELS,aggregate} from '../review-20261112/test-source/lib/engine.mjs';
 import {resolveAuthConfig,createAccessVerifier} from './access.mjs';
@@ -40,8 +41,9 @@ export function startProductionServer(env=process.env) {
     ['/',['text/html',readFileSync(new URL('../phase1/overview.html',import.meta.url))]],
     ['/overview.js',['text/javascript',readFileSync(new URL('../phase1/overview.js',import.meta.url))]]
   ]);
-  const uploadRoute=connectUploads(store,localFiles);
-  const analyticsRoute=connectAnalytics(store,localFiles);
+  const marketing=new Marketing(store);
+  const uploadRoute=connectUploads(store,localFiles,{marketing});
+  const analyticsRoute=connectAnalytics(store,localFiles,marketing);
   const operationsRoute=connectOperations(store,localFiles);
   for(const [path,file] of sharedFiles) localFiles.set(path,file);
 

@@ -55,7 +55,7 @@ export class Marketing {
       replaces:row.status==='preview'?this.covered(row):[],summary:report.summary,products:report.products.length,
       warnings:report.warnings};
   }
-  stage(bytes,filename,{created=new Date().toISOString()}={}) {
+  stage(bytes,filename,{created=new Date().toISOString(),allowUnrecognized=false}={}) {
     if (!filename||filename.length>240||/[\/\\\u0000-\u001f\u007f]/.test(filename)) throw new MarketingError('ชื่อไฟล์การตลาดไม่ถูกต้อง');
     const buffer=new Uint8Array(bytes);
     try { validateInsightsFile(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
@@ -64,7 +64,8 @@ export class Marketing {
     const existing=lookup.get(hash);
     if (existing) return {job:this.get(existing.id),duplicate:true};
     let report;
-    try { report=parseInsights(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
+    try { report=parseInsights(buffer,filename,{allowUnrecognized}); } catch (error) { throw new MarketingError(error.message); }
+    if (!report) return null;
     return this.store.write(()=>{
       const retry=lookup.get(hash);
       if (retry) return {job:this.get(retry.id),duplicate:true};

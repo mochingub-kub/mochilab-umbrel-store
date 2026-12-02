@@ -103,7 +103,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
 
   for (const path of ['/', '/products', '/channels', '/marketing', '/data', '/orders', '/settings',
-    '/overview.js', '/analytics-view.mjs', '/marketing-import.mjs', '/operations.mjs',
+    '/overview.js', '/analytics-view.mjs', '/data-page.mjs', '/operations.mjs',
     '/polish/controls.mjs', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
     const response = await call(path, owner);
     assert.equal(response.status, 200, path);
@@ -116,4 +116,140 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   }
   const backup = runOnlineBackup(db, join(dir, 'backups'));
   assert.ok(backup.size > 0);
+});
+
+const xlsx = await load('node_modules/xlsx/xlsx.mjs');
+
+function workbook(sheets) {
+  const file=xlsx.utils.book_new();
+  for (const [title, rows] of Object.entries(sheets)) {
+    xlsx.utils.book_append_sheet(file,xlsx.utils.aoa_to_sheet(rows),title);
+  }
+  return xlsx.write(file,{type:'buffer',bookType:'xlsx'});
+}
+
+function tiktok(range, gmv=80) {
+  const groups=['Seller LIVE','Seller video','Affiliate','Seller Product card'];
+  const metrics=['Attributed GMV','Attributed orders','Est. customers','Product impressions','Product clicks'];
+  return workbook({'Product Analytics':[
+    [range],['','',...Array(6).fill('All'),...groups.flatMap(group=>Array(5).fill(group))],
+    ['Product ID','Product Name','GMV','Orders','Items sold','Est. customers','Product impressions','Product clicks',
+      ...groups.flatMap(()=>metrics)],
+    ['DEMO-PRODUCT','สินค้า Y',gmv,5,6,5,20,10,gmv,5,5,10,8,0,0,0,4,1,0,0,0,4,1,0,0,0,2,0]
+  ]});
+}
+
+function shopee(range) {
+  const metric=['ที่มาของการเข้าชม','ยอดขาย (THB)','คำสั่งซื้อทั้งหมด','จำนวนผู้ซื้อ','การเข้าชม Live','จำนวนคลิก','อัตราการคลิก'];
+  return workbook({
+    'ชำระเงินแล้ว':[
+      ['วันที่','ยอดขายทั้งหมด (THB)','คำสั่งซื้อทั้งหมด','# ของผู้ซื้อ','จำนวนผู้เยี่ยมชม','จำนวนคลิก','คำสั่งซื้อที่ยกเลิก','ยอดขายที่ยกเลิก'],
+      [range,80,5,4,31,10,0,0]
+    ],
+    'แหล่งที่มา':[
+      ['ประเภทคำสั่งซื้อ'],['ชำระเงินแล้ว'],
+      ...['Live ของร้านค้า','วิดีโอของร้านค้า','พาร์ทเนอร์','หน้ารายละเอียดสินค้า']
+        .flatMap((name,index)=>[metric,[name,index===0?80:0,index===0?5:0,0,2,index===0?8:0,index===0?'400%':'0%']])
+    ]
+  });
+}
+
+async function importApp(t) {
+  const dir=mkdtempSync(join(tmpdir(),'zadi-import-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const db=join(dir,'zadi.sqlite');
+  new Store(db).db.close();
+  const app=startUmbrelServer({...base,NODE_ENV:'test',ZADI_INSECURE_LOCAL_TEST_BYPASS:'1',ZADI_DB_PATH:db});
+  await wait(app.server);
+  t.after(()=>app.close());
+  const local=origin(app.server);
+  const request=async (path,{method='GET',body}={})=>{
+    const response=await fetch(local+path,{method,body,headers:{
+      ...(method==='POST'?{'origin':local,'x-zadi-upload':'1'}:{}),
+      ...(body?{'content-type':'application/octet-stream'}:{})
+    }});
+    return {status:response.status,data:await response.json()};
+  };
+  const stage=(name,body)=>request('/api/uploads?'+new URLSearchParams({filename:name,detect:'auto'}),{method:'POST',body});
+  const confirm=id=>request('/api/marketing-imports/'+id+'/confirm',{method:'POST'});
+  return {request,stage,confirm};
+}
+
+test('one upload endpoint stages marketing workbooks and ordinary sales in their own histories', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  for (const [platform,bytes] of [
+    ['TikTok',tiktok('01/11/2026 – 30/11/2026')],
+    ['Shopee',shopee('01-11-2026-30-11-2026')]
+  ]) {
+    const filename=platform+'-marketing.xlsx';
+    const a=await stage(filename,bytes);
+    assert.equal(a.status,200);
+    assert.equal(a.data.kind,'marketing');
+    assert.equal(a.data.job.platform,platform);
+    assert.equal(a.data.job.status,'preview');
+    assert.equal(a.data.job.active,false);
+    const b=await confirm(a.data.job.id);
+    assert.equal(b.status,200);
+    assert.equal(b.data.active,true);
+    const duplicate=await stage(filename,bytes);
+    assert.equal(duplicate.data.duplicate,true);
+    assert.equal(duplicate.data.job.id,a.data.job.id);
+  }
+
+  const sales=Buffer.from('Order ID,Order Status,Seller SKU,Quantity,SKU Subtotal After Discount,SKU Platform Discount,Created Time,Product Name\nDEMO-1,Completed,DEMO,40,80,0,2026-11-04,Example\n');
+  const csv=await stage('sales.csv',sales);
+  assert.equal(csv.status,200);
+  assert.equal(csv.data.job.source,'tiktok');
+  const sheet=workbook({'Sales':[[
+    'Order ID','Order Status','Seller SKU','Quantity','SKU Subtotal After Discount','SKU Platform Discount','Created Time','Product Name'
+  ],['DEMO-2','Completed','DEMO',1,80,0,'2026-11-05','Example']]});
+  const spreadsheet=await stage('sales.xlsx',sheet);
+  assert.equal(spreadsheet.status,200);
+  assert.equal(spreadsheet.data.kind,undefined);
+  assert.equal(spreadsheet.data.job.source,'tiktok');
+  assert.equal(spreadsheet.data.job.status,'ready');
+
+  const malformed=await stage('marketing-error.xlsx',workbook({'Analytics':[['Product ID','Product Name','GMV']]}));
+  assert.equal(malformed.status,400);
+  assert.match(malformed.data.error,/TikTok/);
+  const salesHistory=(await request('/api/uploads')).data.jobs;
+  const marketingHistory=(await request('/api/marketing-imports')).data.jobs;
+  assert.equal(salesHistory.length,2);
+  assert.equal(marketingHistory.length,2);
+});
+
+test('Marketing compares calendar months, returns partial baselines, and keeps custom rolling ranges', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  for (const [month,range,value] of [
+    ['oct','01/10/2026 – 25/10/2026',20],
+    ['nov','01/11/2026 – 30/11/2026',80],
+    ['dec','01/12/2026 – 31/12/2026',90]
+  ]) {
+    const {data}=await stage(month+'.xlsx',tiktok(range,value));
+    assert.equal((await confirm(data.job.id)).status,200);
+  }
+
+  const get=async (from,to,compare)=>{
+    const query=new URLSearchParams({platform:'TikTok',from,to,...(compare?{compare}:{})});
+    const response=await request('/api/marketing?'+query);
+    assert.equal(response.status,200);
+    return response.data;
+  };
+  const november=await get('2026-11-01','2026-11-30');
+  assert.deepEqual(november.previous,{platform:'TikTok',from:'2026-10-01',to:'2026-10-31'});
+  assert.equal(november.calendarComparison,true);
+  assert.equal(november.previousCoveredDays,25);
+  assert.equal(november.previousRequestedDays,31);
+  assert.equal(november.previousSummary.gmvCents,2000);
+  assert.equal(november.comparison,null);
+
+  const december=await get('2026-12-01','2026-12-31');
+  assert.equal(december.comparison.gmvCents,8000);
+  const monthToDate=await get('2026-12-01','2026-12-02','calendar-month');
+  assert.equal(monthToDate.previous.from,'2026-11-01');
+  assert.equal(monthToDate.previousSummary.gmvCents,8000);
+  assert.equal(monthToDate.comparison,null);
+  const custom=await get('2026-12-01','2026-12-02');
+  assert.equal(custom.calendarComparison,false);
+  assert.equal(custom.previous.from,'2026-11-29');
 });

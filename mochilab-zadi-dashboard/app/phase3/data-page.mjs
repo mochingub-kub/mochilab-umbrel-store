@@ -1,10 +1,11 @@
-import {busy,content} from './data-view.mjs';
+import {busy,canConfirm,content} from './data-view.mjs';
 
 const root=document.querySelector('#data-content');
 const status=document.querySelector('#data-status');
-let queue=[],history=[],next=null,uploads=0;
+let queue=[],history=[],marketingHistory=[],next=null,uploads=0;
 const waiting=[];
 const api='/api/uploads';
+const marketingApi='/api/marketing-imports';
 const headers={'X-Zadi-Upload':'1'};
 
 async function request(url,init) {
@@ -17,15 +18,17 @@ function draw() {
   const opened=[...root.querySelectorAll('details')].map(node=>node.open);
   const focus=document.activeElement;
   const key=focus?.dataset?.pick??focus?.dataset?.cancel;
-  root.innerHTML=content({queue,history,hasMore:next!==null});
+  root.innerHTML=content({queue,history,marketingHistory,hasMore:next!==null});
   root.querySelectorAll('details').forEach((node,i)=>{if (opened[i]!==undefined) node.open=opened[i];});
   if (key) [...root.querySelectorAll('[data-pick],[data-cancel]')]
     .find(el=>(el.dataset.pick??el.dataset.cancel)===key)?.focus({preventScroll:true});
 }
-function updateJob(job) {
+function updateJob(job,kind) {
   for (const item of queue) if (item.job.id===job.id) item.job=job;
-  if (!history.some(item=>item.id===job.id)) history.unshift(job);
-  else history=history.map(item=>item.id===job.id?job:item);
+  const items=kind==='marketing'?marketingHistory:history;
+  const at=items.findIndex(item=>item.id===job.id);
+  if (at<0) items.unshift(job);
+  else items[at]=job;
 }
 function error(message) { status.textContent=message; }
 async function addFiles(files) {
@@ -39,13 +42,13 @@ async function addFiles(files) {
       index++;
       status.textContent=`กำลังตรวจไฟล์ ${index} / ${index+waiting.length}`;
       try {
-        const data=await request(api+'?filename='+encodeURIComponent(file.name),{
+        const data=await request(api+'?'+new URLSearchParams({filename:file.name,detect:'auto'}),{
           method:'POST',headers:{...headers,'Content-Type':'application/octet-stream'},body:file
         });
         const item=queue.find(entry=>entry.job.id===data.job.id&&!entry.duplicate);
         if (item && data.restarted) Object.assign(item,data,{selected:true});
-        else queue.push({...data,selected:!data.duplicate&&data.job.status==='ready'});
-        updateJob(data.job);
+        else queue.push({...data,selected:canConfirm(data)});
+        updateJob(data.job,data.kind);
       } catch (err) {
         queue.push({job:{id:'rejected-'+index,filename:file.name,status:'invalid',download:false,
           errorCount:1,errors:[{message:err.message}]}});
@@ -63,7 +66,7 @@ root.addEventListener('change',event=>{
   if (event.target.dataset.pick) {
     const item=queue.find(entry=>entry.job.id===event.target.dataset.pick&&!entry.duplicate);
     item.selected=event.target.checked;
-    const count=queue.filter(entry=>entry.selected&&!entry.duplicate&&entry.job.status==='ready').length;
+    const count=queue.filter(entry=>entry.selected&&canConfirm(entry)).length;
     const button=root.querySelector('#confirm-jobs');
     button.disabled=!count;
     button.textContent=`นำเข้า ${count} ไฟล์`;
@@ -99,22 +102,32 @@ root.addEventListener('click',async event=>{
       history.push(...result.jobs);
       next=result.next;
     } else {
-      const selected=queue.filter(item=>item.selected&&!item.duplicate&&item.job.status==='ready');
+      const selected=queue.filter(item=>item.selected&&canConfirm(item));
+      let refreshMarketing=false;
       for (const item of selected) {
         try {
-          updateJob(await request(`${api}/${item.job.id}/confirm`,{method:'POST',headers}));
+          const endpoint=item.kind==='marketing'?marketingApi:api;
+          updateJob(await request(`${endpoint}/${item.job.id}/confirm`,{method:'POST',headers}),item.kind);
+          refreshMarketing||=item.kind==='marketing';
         } catch (err) { error(err.message); }
       }
+      if (refreshMarketing) marketingHistory=(await request(marketingApi)).jobs;
     }
     draw();
   } catch (err) { error(err.message); button.disabled=false; }
 });
 async function start() {
   try {
-    const [recent,active]=await Promise.all([request(api),request(api+'/active')]);
+    const [recent,active,market]=await Promise.all([request(api),request(api+'/active'),
+      request(marketingApi).catch(err=>{error(err.message);return {jobs:[]};})]);
     history=recent.jobs;
     next=recent.next;
-    queue=active.jobs.map(job=>({job,selected:job.status==='ready'}));
+    marketingHistory=market.jobs;
+    const pending=[...active.jobs.map(job=>({job})),
+      ...marketingHistory.filter(job=>job.status==='preview').map(job=>({job,kind:'marketing'}))];
+    for (const item of pending) if (!queue.some(entry=>entry.job.id===item.job.id)) {
+      queue.push({...item,selected:canConfirm(item)});
+    }
     draw();
   } catch (err) { error(err.message); }
 }

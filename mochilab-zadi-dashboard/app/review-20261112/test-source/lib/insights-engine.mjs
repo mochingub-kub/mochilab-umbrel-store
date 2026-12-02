@@ -129,9 +129,19 @@ export function validateInsightsFile(bytes,fileName){
  if(!/\.xlsx$/i.test(fileName))throw new Error('รองรับไฟล์ Analytics .xlsx ของ TikTok และ Shopee');
  if(!bytes.byteLength||bytes.byteLength>8*1024*1024)throw new Error('ไฟล์ต้องไม่เกิน 8 MB');
 }
-export function parseInsights(bytes,fileName){
+export function parseInsights(bytes,fileName,{allowUnrecognized=false}={}){
  validateInsightsFile(bytes,fileName);
- const tables=cells(XLSX.read(bytes,{type:'array',nodim:true,cellDates:false}));
+ const book=XLSX.read(bytes,{type:'array',nodim:true,cellDates:false});
+ if(allowUnrecognized){
+  const recognized=book.SheetNames.some(name=>{
+   const rows=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,range:{s:{r:0,c:0},e:{r:9,c:250}}});
+   const has=(row,...names)=>row?.some(value=>names.some(name=>same(value,name)));
+   const shop=has(rows[0],'ยอดขายทั้งหมด (THB)')&&has(rows[0],'# ของผู้ซื้อ');
+   return shop||rows.some(row=>has(row,'Product ID','รหัสสินค้า')&&has(row,'Product Name','ชื่อ')&&has(row,'GMV'));
+  });
+  if(!recognized)return null;
+ }
+ const tables=cells(book);
  const tt=tables.filter(t=>t.rows.slice(0,10).some(r=>find(r,['Product ID','รหัสสินค้า'])>=0&&find(r,['Product Name','ชื่อ'])>=0));
  const sh=tables.some(t=>find(t.rows[0]??[],['ยอดขายทั้งหมด (THB)'])>=0&&find(t.rows[0]??[],['# ของผู้ซื้อ'])>=0);
  if(tt.length&&sh)throw new Error('ไฟล์มีสองแพลตฟอร์ม กรุณาแยกไฟล์ต้นทาง');
