@@ -2,7 +2,7 @@ import {request} from './polish/api-client.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {change as delta,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';
-import {drawDots} from '../polish/dots.mjs';
+import {drawTrend,drawContribution} from '../polish/trends.mjs';
 
 export function mount(main,signal) {
   const form = main.querySelector('.live-filters');
@@ -28,7 +28,7 @@ export function mount(main,signal) {
       ? `* ยอดเฉลี่ยต่อออเดอร์ใช้เฉพาะยอดที่มีออเดอร์จริง · ${estimateNote}`
       : '* ยอดเฉลี่ยต่อออเดอร์ = ยอดขาย ÷ ออเดอร์ · ยอดขายสินค้าหลังส่วนลดร้าน · ยังไม่ได้ตั้งเป้ารายเดือน';
     const keys=['salesCents','orders','aovCents','units'];
-    main.querySelectorAll('.metric').forEach((metric,i)=>{
+    main.querySelectorAll('.metric:not(:has([data-units-per-order]))').forEach((metric,i)=>{
       const key=keys[i], format=i%2===0?money:val=>integer.format(val);
       const noOrderData=i===2&&data.period.channel==='EVE AND BOY';
       const now=noOrderData?null:data.kpis.current[key];
@@ -52,7 +52,10 @@ export function mount(main,signal) {
       const scopeNote=comparisonScopeNote(scope);
       if(scopeNote) foot.append(make('span',scopeNote,'kpi-scope'));
     });
-    drawDots(main.querySelector("[data-dot-chart]"),data.daily,{compare:!!data.previousPeriod});
+    const units=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
+    main.querySelector('[data-units-per-order]').textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);
+    drawTrend(main.querySelector('[data-trend-chart]'),data.daily,{compare:!!data.previousPeriod,channel:data.period.channel});
+    drawContribution(main.querySelector('[data-contribution]'),data.channels);
     const {pendingReturns,unknownSkuIssues,missingZortMatches,channelDrops,channelDropThreshold}=data.attention;
     const period=new URLSearchParams(data.period);
     const active=path=>document.querySelector(`.site-head a[href="${path}"]`)!==null;
@@ -98,20 +101,7 @@ export function mount(main,signal) {
       row.append(empty);
       tbody.append(row);
     }
-    const channelMoney=moneyColumn(data.channels.map(item=>item.salesCents));
-    main.querySelector('.channels').replaceChildren(...data.channels.map(item=>{
-      const row=make('li');
-      row.style.setProperty('--share',item.share*100+'%');
-      const value=make('span',channelMoney(item.salesCents),'channel-amount');
-      value.append(make('span',percent.format(item.share),'channel-share'));
-      const track=make('span',undefined,'share-track');
-      track.setAttribute('aria-hidden','true');
-      const name=make('span',channelLabel(item.channel),'channel-name');
-      if(item.note) name.append(make('small',item.note,'channel-source-note'));
-      row.append(name,value,track);
-      return row;
-    }));
-    if (!data.channels.length) main.querySelector('.channels').append(make('li','ไม่มียอดขายในช่วงนี้'));
+
   }
 
   let requestId=0;

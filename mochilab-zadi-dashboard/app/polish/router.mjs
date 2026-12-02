@@ -1,4 +1,3 @@
-import {enhanceDates} from './dates.mjs';
 import {enhanceControls} from './controls.mjs';
 import {request} from './api-client.mjs';
 import {mount as mountExports} from '../export-controls.mjs';
@@ -88,7 +87,6 @@ function highlight(path){
 async function mount(main,module){
   controller=new AbortController();
   const {signal}=controller;
-  enhanceDates(main);
   enhanceControls(main,signal);
   mountExports(main);
   await module.mount(main,signal);

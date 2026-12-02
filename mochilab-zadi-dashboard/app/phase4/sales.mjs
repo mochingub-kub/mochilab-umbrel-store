@@ -1,7 +1,7 @@
 import { EVE_CHANNEL,EVE_NOTE } from '../phase1/eve.mjs';
 import { categories as categoryKeys } from '../polish/categories.mjs';
 import { categorizedCatalog } from '../phase1/catalog-view.mjs';
-import { comparableSales,lengthOf,rangeSummary,zeroValueCounts } from '../phase1/report.mjs';
+import { comparableSales,lengthOf,rangeSummary,trendBreakdown,zeroValueCounts } from '../phase1/report.mjs';
 import { CHANNELS } from '../review-20261112/test-source/lib/engine.mjs';
 
 const channels=[...CHANNELS,'EVE AND BOY','Other'];
@@ -26,29 +26,33 @@ export function precedingPeriod(period){
   return {...period,from:offset(from,-lengthOf(from,to)),to:offset(from,-1)};
 }
 function dayTotals(db,from,to,channel){
-  const sales=db.prepare(`SELECT day,SUM(sales) AS value FROM sales_day_channel
+  const rows=db.prepare(`SELECT day,SUM(sales) AS sales,SUM(orders) AS orders FROM sales_day_channel
     WHERE day BETWEEN ? AND ? AND (?='all' OR channel=?) GROUP BY day`).all(from,to,channel,channel);
-  return new Map(sales.map(row=>[row.day,row.value]));
-}
-function compareDays(db,period,rows){
-  const previous=precedingPeriod(period);
-  const prior=dayTotals(db,previous.from,previous.to,period.channel);
-  return rows.map((row,index)=>({...row,previousSalesCents:prior.get(offset(previous.from,index))??0}));
+  return new Map(rows.map(row=>[row.day,row]));
 }
 function salesTrend(db,period,days){
-  const compared=compareDays(db,period,days);
+  const previous=precedingPeriod(period);
+  const prior=dayTotals(db,previous.from,previous.to,period.channel);
+  const compared=days.map((row,index)=>{
+    const before=prior.get(offset(previous.from,index));
+    return {...row,previousSalesCents:before?.sales??0,previousOrders:before?.orders??0};
+  });
   if(compared.length<=63) return {unit:'day',rows:compared};
   const months=new Map();
   for(const day of compared){
     const date=day.date.slice(0,7);
-    const month=months.get(date)??{date,salesCents:0,previousSalesCents:0,orders:0};
-    month.salesCents+=day.salesCents;
-    month.previousSalesCents+=day.previousSalesCents;
-    month.orders+=day.orders??0;
+    const month=months.get(date)??{date,salesCents:0,previousSalesCents:0,orders:0,previousOrders:0,byChannel:{}};
+    for(const key of ['salesCents','previousSalesCents','orders','previousOrders']) month[key]+=day[key];
+    for(const [channel,entry] of Object.entries(day.byChannel??{})){
+      const total=month.byChannel[channel]??={salesCents:0,orders:0};
+      total.salesCents+=entry.salesCents;
+      total.orders+=entry.orders;
+    }
     months.set(date,month);
   }
   return {unit:'month',rows:[...months.values()]};
 }
+
 export function productsReport(db,period) {
   const {from,to,channel}=period;
   const {from:previousFrom,to:previousTo}=precedingPeriod(period);
@@ -85,7 +89,7 @@ export function productsReport(db,period) {
   const size=lengthOf(from,to),daily=dayTotals(db,from,to,channel);
   const trend=salesTrend(db,period,Array.from({length:size},(_,i)=>{
     const date=offset(from,i);
-    return {date,salesCents:daily.get(date)??0};
+    return {date,salesCents:daily.get(date)?.sales??0,orders:daily.get(date)?.orders??0};
   }));
   return {period,previous,comparable:comparableSales(db,period,previous),summary:{...current.summary,skus:current.products.length},
     comparison:{...old.summary,skus:old.products.length},products,categoryRollups,trend};
@@ -110,7 +114,10 @@ export function channelsReport(db,period) {
     days.set(date,record(date));
     if (!months.has(month)) months.set(month,record(month));
   }
+  const byDay=new Map();
   for (const row of rows) {
+    if(!byDay.has(row.day)) byDay.set(row.day,[]);
+    byDay.get(row.day).push(row);
     for (const total of [days.get(row.day),months.get(row.day.slice(0,7))]) {
       total.salesCents+=row.sales; total.orders+=row.orders; total.units+=row.units;
       total.channels[row.channel]=(total.channels[row.channel]??0)+row.sales;
@@ -119,6 +126,6 @@ export function channelsReport(db,period) {
   const monthly=[...months.values()];
   const previous=precedingPeriod(period);
   const comparison=rangeSummary(db,previous.from,previous.to,channel).summary;
-  const trend=salesTrend(db,period,[...days.values()]);
+  const trend=salesTrend(db,period,[...days.values()].map(row=>({...row,byChannel:trendBreakdown(byDay.get(row.date)??[])})));
   return {period,previous,comparable:comparableSales(db,period,previous),summary,comparison,channels:reports,baskets,monthly,trend,zeroValue:zeroValueCounts(db,from,to,channel)};
 }

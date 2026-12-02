@@ -1,5 +1,5 @@
 import {request} from '/polish/api-client.mjs';
-import {drawDots} from '/polish/dots.mjs';
+import {drawTrend,drawContribution} from '/polish/trends.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 
 export function mount(main,signal) {
@@ -20,8 +20,9 @@ export function mount(main,signal) {
     const notes=root.querySelector('details')?.open;
     const settingsAvailable=Boolean(document.querySelector('.top-tabs a[href="/settings"]'));
     root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable);
-    const chart=root.querySelector('[data-dot-chart]');
-    if(chart) drawDots(chart,data.trend.rows,{compare:!!data.comparison,monthly:data.trend.unit==='month'});
+    const chart=root.querySelector('[data-trend-chart]');
+    if(chart) drawTrend(chart,data.trend.rows,{compare:!!data.comparison,monthly:data.trend.unit==='month',channel:data.period.channel});
+    if(page==='channels') drawContribution(root.querySelector('[data-contribution]'),data.channels);
     if (notes && root.querySelector('details')) root.querySelector('details').open=true;
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
     if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
@@ -80,9 +81,8 @@ export function mount(main,signal) {
     draw('metric');
     urlState();
   });
-  if (page==='marketing') form.addEventListener('click',event=>{
-    const preset=event.target.closest('[data-preset]');
-    if (preset||event.target.closest('.preset-custom')) monthPreset=preset?.dataset.preset==='month';
+  if(page==='marketing') form.addEventListener('zadi:range',event=>{
+    monthPreset=event.detail.preset==='month'||event.detail.preset==='previous';
   });
   form.addEventListener('submit',event=>{
     event.preventDefault();

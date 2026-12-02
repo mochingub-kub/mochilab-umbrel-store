@@ -7,6 +7,9 @@ const previousDay = (date, offset) => {
   day.setUTCDate(day.getUTCDate()+offset);
   return day.toISOString().slice(0,10);
 };
+export const trendBreakdown = rows=>Object.fromEntries(rows.map(row=>[
+  row.channel,{salesCents:row.sales,orders:row.orders}
+]));
 export const lengthOf = (from,to) => (Date.parse(to)-Date.parse(from))/86400000+1;
 const sum = (rows,key)=>rows.reduce((total,row)=>total+row[key],0);
 const ratio = (top,bottom)=>bottom?top/bottom:0;
@@ -159,11 +162,14 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
   const previousPeriod=comparison==='previous'?{from:first,to:last}:null;
   return {period,previousPeriod,
     comparable:previousPeriod?(yield* comparableReads(period,previousPeriod,dayRows)):null,
+    unitsPerOrder:totals.orders?ratio(sum(current.filter(row=>row.channel!==EVE_CHANNEL),'units'),totals.orders):null,
     rulesRevision:rules.revision,kpis:{current:totals,previous:comparison==='previous'?previous:null},target:null,
     daily:Array.from({length:days},(_,i)=>{
       const date = previousDay(from,i), priorDate = previousDay(first,i);
-      return {date,salesCents:sum(currentDays.get(date)??[],'sales'),
-        previousSalesCents:comparison==='previous'?sum(previousDays.get(priorDate)??[],'sales'):null};
+      const today=currentDays.get(date)??[], before=previousDays.get(priorDate)??[];
+      return {date,salesCents:sum(today,'sales'),orders:sum(today,'orders'),byChannel:trendBreakdown(today),
+        previousSalesCents:previousPeriod?sum(before,'sales'):null,
+        previousOrders:previousPeriod?sum(before,'orders'):null};
     }),attention:{pendingReturns:sum(current,'returns'),unknownSkuIssues:sum(current,'unknown_sku'),
       missingZortMatches:sum(current,'missing_zort'),channelDropThreshold:0.20,channelDrops},
     topProducts:currentProducts.slice(0,5).map(item=>{
