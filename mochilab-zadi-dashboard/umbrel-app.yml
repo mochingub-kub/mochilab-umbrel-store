@@ -4,7 +4,6 @@ name: ZADI & JO Dashboard
 tagline: Owner-only sales and operations dashboard
 category: files
 version: "0.1.0"
-disabled: true
 port: 18083
 storage:
   dataRoot: data

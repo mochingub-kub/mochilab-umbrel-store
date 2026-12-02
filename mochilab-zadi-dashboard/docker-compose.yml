@@ -6,8 +6,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    # The release must replace this reference with the CI-published digest.
-    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:review
+    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:c2d7450b6e9e5d1cb7a7623047a5a08fb2380032@sha256:043867d5b3eac401857fc479a234175dcbab0a805b20cfd6325e991ed55e7805
     user: "1000:1000"
     restart: unless-stopped
     read_only: true
