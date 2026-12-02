@@ -154,8 +154,11 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
       axis.append(mark);
     }
     const clipped=values.some(value=>value>ceiling);
-    cap.hidden=!clipped;
-    cap.textContent='จำกัดแกนบนเพื่อให้เห็นวันอื่น · เลือกจุดเพื่อดูยอดเต็ม';
+    cap.hidden=!clipped&&!onDay;
+    cap.textContent=[
+      clipped?'จำกัดแกนบนเพื่อให้เห็นวันอื่น · ชี้กราฟหรือใช้ลูกศรเพื่อดูยอดเต็ม':'',
+      onDay?'คลิกวันเพื่อดูออเดอร์':''
+    ].filter(Boolean).join(' · ');
     const renderOrder=visible.toReversed();
     for(const line of renderOrder){
       const segments=[];
@@ -248,15 +251,21 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     const rect=plot.getBoundingClientRect();
     select(Math.round((event.clientX-rect.left)/rect.width*(rows.length-1)));
   });
-  function drill(){
-    const destination=onDay?.(rows[selected]);
+  function drill(position){
+    const row=rows[selected];
+    let usePrior=false;
+    if(relativeDays&&position!==undefined&&visible.includes(prior)){
+      const before=prior.read(row,key),after=total.read(row,key);
+      usePrior=before!=null&&(after==null||!visible.includes(total)||Math.abs(position-y(before))<Math.abs(position-y(after)));
+    }
+    const destination=onDay?.(row,{prior:usePrior});
     if(destination) location.assign(destination);
   }
   plot.addEventListener('click',event=>{
     if(!event.detail) return;
     const rect=plot.getBoundingClientRect();
     select(Math.round((event.clientX-rect.left)/rect.width*(rows.length-1)));
-    drill();
+    drill((event.clientY-rect.top)/rect.height*200);
   });
   plot.addEventListener('pointerleave',event=>{if(event.pointerType!=='touch') conceal();});
   plot.addEventListener('blur',conceal);

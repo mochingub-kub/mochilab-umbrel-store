@@ -68,7 +68,10 @@ function render(root,data){
     dayIndex,date:b?.date,previousDate:a?.date,salesCents:b?.salesCents,orders:b?.orders,
     previousSalesCents:a?.salesCents,previousOrders:a?.orders
   })),{compare:true,relativeDays:true,channel:a.period.channel,
-    onDay:row=>row.date||row.previousDate?ordersLink(row.date??row.previousDate,a.period.channel):null});
+    onDay:(row,{prior})=>{
+      const date=prior?row.previousDate??row.date:row.date??row.previousDate;
+      return date?ordersLink(date,a.period.channel):null;
+    }});
 }
 
 export function mount(main,signal){
