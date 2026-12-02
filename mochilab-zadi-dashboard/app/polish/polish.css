@@ -368,3 +368,7 @@ main input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;verti
   .range-months{grid-template-columns:minmax(0,1fr)}
   .shared-filter-form .range-days button,.range-footer button,.range-nav button,.range-presets .range-preset{min-height:44px}
 }
+@media(max-width:759px){
+  .filter-sheet .shared-filter-form:has(.range-panel:not([hidden])) > :not(.range-trigger,.range-panel){display:none}
+  .shared-filter-form .range-days > button{grid-column:auto}
+}
