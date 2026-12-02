@@ -233,6 +233,6 @@ export function mount(main,signal) {
     }
   });
   desktop.addEventListener('change',event=>{if(!event.matches&&dialog.open) dialog.close();},{signal});
-  channel.addEventListener('change',load);
+  channel.addEventListener('zadi:dropdown-close',load);
   return load();
 }

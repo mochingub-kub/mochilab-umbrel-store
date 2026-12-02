@@ -322,6 +322,17 @@ test('comparison keeps independent windows, missing days and full-coverage growt
   assert.equal(partial.days[2].b,null);
   assert.equal(partial.metrics.salesCents.growth,null);
   assert.equal(partial.metrics.salesCents.diff,3000);
+  const calendar=compareSales(store.db,new URL(
+    'http://test/api/compare?aFrom=2026-10-01&aTo=2026-10-31&bFrom=2026-11-01&bTo=2026-11-30&channel=Shopee'));
+  assert.equal(calendar.calendarComparison,true);
+  assert.equal(calendar.equivalentCoverage,false);
+  assert.equal(calendar.metrics.salesCents.growth,3);
+  assert.equal(calendar.metrics.salesPerDay.a,1000/31);
+  assert.equal(calendar.metrics.salesPerDay.b,4000/30);
+  const noBaseline=compareSales(store.db,new URL(
+    'http://test/api/compare?aFrom=2026-09-01&aTo=2026-09-30&bFrom=2026-11-01&bTo=2026-11-30&channel=Shopee'));
+  assert.equal(noBaseline.calendarComparison,false);
+  assert.equal(noBaseline.metrics.salesCents.growth,null);
   const response=await request('/api/compare?aFrom=2026-11-01');
   assert.equal(response.status,400);
 });

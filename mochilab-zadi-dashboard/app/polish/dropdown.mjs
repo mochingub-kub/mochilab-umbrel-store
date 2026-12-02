@@ -69,7 +69,7 @@ function attach(source,session) {
   if(multi) list.setAttribute('aria-multiselectable','true');
   if(caption) list.setAttribute('aria-labelledby',caption.id);
   else list.setAttribute('aria-label',trigger.getAttribute('aria-label'));
-  let active=-1,typed='',typedAt=0;
+  let active=-1,typed='',typedAt=0,openedValue='';
   const items=()=>multi?channelOptions.map(value=>({value,label:channelName(value)})):
     [...field.options].map(o=>({value:o.value,label:o.label,disabled:o.disabled||o.parentElement.disabled}));
   const checked=item=>multi?field.value.split(',').includes(item.value):field.value===item.value;
@@ -114,6 +114,7 @@ function attach(source,session) {
     if(!list.hidden) return;
     session.active?.close();
     session.active=controller;
+    openedValue=field.value;
     const container=trigger.closest('dialog')??session.root;
     if(list.parentElement!==container) container.append(list);
     const options=items();
@@ -146,6 +147,9 @@ function attach(source,session) {
     active=-1;
     typed='';
     if(session.active===controller) session.active=null;
+    if(multi&&openedValue!==field.value&&!session.signal.aborted&&field.isConnected){
+      field.dispatchEvent(new Event('zadi:dropdown-close',{bubbles:true}));
+    }
   }
   function choose(index) {
     const item=items()[index];
@@ -220,7 +224,7 @@ function attach(source,session) {
 }
 
 export function installDropdowns(root,signal) {
-  const session={root,active:null};
+  const session={root,active:null,signal};
   const enhance=scope=>{
     for(const field of scope.querySelectorAll('select:not(.dropdown-source)')) attach(field,session);
   };

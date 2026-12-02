@@ -35,17 +35,8 @@ function swatch(ink,prior=false){
   mark.style.setProperty('--series',ink);
   return mark;
 }
-export function smoothLine(points){
-  const [start,...rest]=points;
-  if(!start) return '';
-  let path='M'+start.join(' ');
-  let [lastX,lastY]=start;
-  for(const [x,y] of rest){
-    const mid=(lastX+x)/2;
-    path+=` C${mid} ${lastY} ${mid} ${y} ${x} ${y}`;
-    [lastX,lastY]=[x,y];
-  }
-  return path;
+export function linearPath(points){
+  return points.map(([x,y],index)=>(index===0?'M':'L')+x+' '+y).join(' ');
 }
 
 export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',relativeDays=false}={}){
@@ -155,7 +146,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
       }
       if(current.length) segments.push(current);
       for(const points of segments){
-        const path=smoothLine(points);
+        const path=linearPath(points);
         if(line===total&&points.length>1){
           const fill=svg('path',{d:`${path} L${points.at(-1)[0]} ${y(0)} H${points[0][0]} Z`,class:'trend-fill'});
           chart.append(fill);

@@ -90,7 +90,7 @@ async function mount(main,module){
   const {signal}=controller;
   enhanceControls(main,signal);
   installDropdowns(main,signal);
-  mountExports(main);
+  mountExports(main,signal);
   await module.mount(main,signal);
   if(!signal.aborted) {
     document.documentElement.dataset.zadiReady=current;
