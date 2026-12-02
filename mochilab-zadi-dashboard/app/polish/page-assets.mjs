@@ -20,7 +20,7 @@ const optionalIcons={
 
 export function buildPageAssets(files) {
   const assets=new Map([...files].filter(([, [kind]])=>kind==='text/javascript'));
-  for(const name of ['router','session']) {
+  for(const name of ['router','api-client']) {
     assets.set('/polish/'+name+'.mjs',['text/javascript',readFileSync(new URL(name+'.mjs',import.meta.url),'utf8')]);
   }
   const pages=new Map();

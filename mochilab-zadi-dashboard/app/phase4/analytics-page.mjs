@@ -1,4 +1,4 @@
-import {request} from '/polish/session.mjs';
+import {request} from '/polish/api-client.mjs';
 import {drawDots} from '/polish/dots.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 

@@ -1,4 +1,4 @@
-import {request} from '/polish/session.mjs';
+import {request} from '/polish/api-client.mjs';
 import {busy,canConfirm,content} from './data-view.mjs';
 
 export function mount(main,signal) {

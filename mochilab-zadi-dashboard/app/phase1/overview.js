@@ -1,4 +1,4 @@
-import {request} from './polish/session.mjs';
+import {request} from './polish/api-client.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {change as delta,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';

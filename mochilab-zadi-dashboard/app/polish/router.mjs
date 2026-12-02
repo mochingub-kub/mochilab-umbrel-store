@@ -1,6 +1,6 @@
 import {enhanceDates} from './dates.mjs';
 import {enhanceControls} from './controls.mjs';
-import {request} from './session.mjs';
+import {request} from './api-client.mjs';
 import {mount as mountExports} from '../export-controls.mjs';
 
 const pages=new Map([...document.querySelectorAll('template[data-zadi-page]')]

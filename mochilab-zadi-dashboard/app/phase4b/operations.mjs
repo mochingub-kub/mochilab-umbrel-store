@@ -1,4 +1,4 @@
-import {request} from '/polish/session.mjs';
+import {request} from '/polish/api-client.mjs';
 import {thaiDate} from '/polish/dates.mjs';
 import {moneyColumn,moneyFormatter} from '/polish/money.mjs';
 
