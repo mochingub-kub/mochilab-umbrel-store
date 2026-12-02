@@ -5,7 +5,8 @@
 .site-head .tab-list{gap:var(--step-1)}
 .site-head .tab-list a{min-height:40px}
 .sample,.meta,.comparison,.panel-note{font-size:12px;color:var(--muted)}
-main :is(a,button,input,select,summary):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+main[tabindex="-1"]:focus{outline:none}
+:is(.top-tabs,.bottom-tabs,main) :is(a,button,input,select,summary):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 main :is(button,a.action,.ops-report-exports a){touch-action:manipulation}
 :is(.live-filters button,.ops .action,.ops-report-exports a,.upload-button,[id="confirm-jobs"],.detail-tabs button,.be-date-button,.be-close){min-height:42px;border-radius:8px;border:1px solid var(--line);font:inherit;padding:6px 12px}
 :is(.live-filters button[type=submit],.ops .primary,.upload-button,#confirm-jobs,.detail-tabs button[aria-pressed=true]){background:var(--brand);border-color:var(--brand);color:#fff}
