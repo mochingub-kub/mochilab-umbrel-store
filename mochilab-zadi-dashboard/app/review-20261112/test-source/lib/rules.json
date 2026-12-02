@@ -1,0 +1,240 @@
+{
+  "version": "bootstrap",
+  "mappings": [],
+  "statuses": [
+    {
+      "channel": "Shopee",
+      "status": "สำเร็จแล้ว",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Shopee",
+      "status": "ยกเลิกแล้ว",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    },
+    {
+      "channel": "TikTok",
+      "status": "เสร็จสมบูรณ์",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "TikTok",
+      "status": "ยกเลิกแล้ว",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    },
+    {
+      "channel": "Facebook",
+      "status": "สำเร็จ",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Facebook",
+      "status": "ถูกยกเลิก",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    },
+    {
+      "channel": "Other",
+      "status": "สำเร็จ",
+      "group": "Internal Adjustment",
+      "gross": 0,
+      "sales": 0,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Other",
+      "status": "ถูกยกเลิก",
+      "group": "Internal Cancelled",
+      "gross": 0,
+      "sales": 0,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "Lazada",
+      "status": "สำเร็จ",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Lazada",
+      "status": "ถูกยกเลิก",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    },
+    {
+      "channel": "Shopee",
+      "status": "ผู้ซื้อได้รับสินค้าแล้ว",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Shopee",
+      "status": "จัดส่งสำเร็จแล้ว",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Shopee",
+      "status": "ที่ต้องจัดส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "Shopee",
+      "status": "การจัดส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Shopee",
+      "status": "ขายแล้ว",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "TikTok",
+      "status": "ขายแล้ว",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Facebook",
+      "status": "ขายแล้ว",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Facebook",
+      "status": "กำลังส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Facebook",
+      "status": "รอโอน",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Lazada",
+      "status": "ขายแล้ว",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Shopee",
+      "status": "ขายแล้ว-รอจัดส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "TikTok",
+      "status": "ขายแล้ว-รอจัดส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "Lazada",
+      "status": "ขายแล้ว-รอจัดส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "Shopee",
+      "status": "ยังไม่ชำระ",
+      "group": "Pending Payment",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 0,
+      "stock": 0
+    },
+    {
+      "channel": "Thaimart",
+      "status": "สำเร็จ",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "Thaimart",
+      "status": "ถูกยกเลิก",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    }
+  ]
+}

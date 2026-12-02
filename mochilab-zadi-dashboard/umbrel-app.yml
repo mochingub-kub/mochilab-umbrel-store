@@ -1,0 +1,30 @@
+manifestVersion: 1.1
+id: mochilab-zadi-dashboard
+name: ZADI & JO Dashboard
+tagline: Owner-only sales and operations dashboard
+category: files
+version: "0.1.0"
+disabled: true
+port: 18083
+storage:
+  dataRoot: data
+environment:
+  - name: ZADI_ACCESS_ISSUER
+    services: [server]
+  - name: ZADI_ACCESS_AUDIENCE
+    services: [server]
+  - name: ZADI_OWNER_EMAIL
+    services: [server]
+  - name: ZADI_APP_HOST
+    services: [server]
+description: >-
+  Manage sales, products, channels, marketing, imports, orders, and settings
+  on Umbrel. A Cloudflare Access policy for one owner is required.
+developer: Mochilab
+submitter: Mochilab
+website: https://github.com/mochingub-kub/mochilab-umbrel-store/tree/main/mochilab-zadi-dashboard
+repo: https://github.com/mochingub-kub/mochilab-umbrel-store
+support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liability
+gallery: []
+dependencies: []
+releaseNotes: First Umbrel package with local SQLite storage and Cloudflare Access.

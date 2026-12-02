@@ -1,0 +1,104 @@
+import {readSync} from '../phase1/read-query.mjs';
+import {randomUUID} from 'node:crypto';
+import {sha256} from '../phase1/store-core.mjs';
+import {parseInsights,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
+
+import {MarketingError,marketingReads} from './marketing-report.mjs';
+export {MarketingError};
+const schema=`
+CREATE TABLE IF NOT EXISTS marketing_imports (
+ id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, filename TEXT NOT NULL,
+ platform TEXT NOT NULL, date_from TEXT NOT NULL, date_to TEXT NOT NULL,
+ basis TEXT NOT NULL, created TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('preview','complete')),
+ report TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS marketing_originals (
+ id TEXT PRIMARY KEY REFERENCES marketing_imports(id), bytes BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS marketing_periods (
+ platform TEXT NOT NULL, date_from TEXT NOT NULL, date_to TEXT NOT NULL,
+ id TEXT UNIQUE NOT NULL REFERENCES marketing_imports(id),
+ PRIMARY KEY(platform,date_from,date_to)
+) WITHOUT ROWID;
+`;
+
+export class Marketing {
+  constructor(store,{originals}={}) {
+    this.store=store;
+    this.db=store.db;
+    this.originals=originals;
+    if(!originals) this.db.exec(schema);
+  }
+  row(id) {
+    const row=this.db.prepare('SELECT * FROM marketing_imports WHERE id=?').get(id);
+    if (!row) throw new MarketingError('ไม่พบรายการนำเข้าการตลาด',404);
+    return row;
+  }
+  covered(row) {
+    return this.db.prepare(`SELECT i.filename,p.date_from AS "from",p.date_to AS "to"
+      FROM marketing_periods p JOIN marketing_imports i USING(id)
+      WHERE p.platform=? AND p.date_from>=? AND p.date_to<=? AND p.id<>? ORDER BY p.date_from`)
+      .all(row.platform,row.date_from,row.date_to,row.id);
+  }
+  assertNoPartial(platform,from,to) {
+    const conflict=this.db.prepare(`SELECT date_from,date_to FROM marketing_periods
+      WHERE platform=? AND date_from<=? AND date_to>=? AND (date_from<? OR date_to>?) LIMIT 1`)
+      .get(platform,to,from,from,to);
+    if (conflict) throw new MarketingError(
+      `ช่วงไฟล์ทับข้อมูล ${conflict.date_from} ถึง ${conflict.date_to} เพียงบางส่วน กรุณาใช้ไฟล์ที่ครอบคลุมช่วงเดิมทั้งหมดหรือเลือกช่วงที่ไม่ทับกัน`,409);
+  }
+  get(id) {
+    const row=this.row(id);
+    const report=JSON.parse(row.report);
+    return {id,filename:row.filename,status:row.status,platform:row.platform,from:row.date_from,to:row.date_to,
+      basis:row.basis,created:row.created,active:!!this.db.prepare('SELECT id FROM marketing_periods WHERE id=?').get(id),
+      replaces:row.status==='preview'?this.covered(row):[],summary:report.summary,products:report.products.length,
+      warnings:report.warnings};
+  }
+  stage(bytes,filename,{created=new Date().toISOString()}={}) {
+    if (!filename||filename.length>240||/[\/\\\u0000-\u001f\u007f]/.test(filename)) throw new MarketingError('ชื่อไฟล์การตลาดไม่ถูกต้อง');
+    const buffer=new Uint8Array(bytes);
+    try { validateInsightsFile(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
+    const hash=sha256(buffer);
+    const lookup=this.db.prepare('SELECT id FROM marketing_imports WHERE hash=?');
+    const existing=lookup.get(hash);
+    if (existing) return {job:this.get(existing.id),duplicate:true};
+    let report;
+    try { report=parseInsights(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
+    return this.store.write(()=>{
+      const retry=lookup.get(hash);
+      if (retry) return {job:this.get(retry.id),duplicate:true};
+      this.assertNoPartial(report.platform,report.from,report.to);
+      const id=randomUUID();
+      this.db.prepare(`INSERT INTO marketing_imports VALUES (?,?,?,?,?,?,?,?,'preview',?)`)
+        .run(id,hash,filename,report.platform,report.from,report.to,report.basis,created,JSON.stringify(report));
+      if(this.originals) this.originals.set(id,buffer);
+      else this.db.prepare('INSERT INTO marketing_originals VALUES (?,?)').run(id,buffer);
+      return {job:this.get(id),duplicate:false};
+    });
+  }
+  confirm(id) {
+    return this.store.write(()=>{
+      const row=this.row(id);
+      if (row.status==='complete') return this.get(id);
+      this.assertNoPartial(row.platform,row.date_from,row.date_to);
+      this.db.prepare('DELETE FROM marketing_periods WHERE platform=? AND date_from>=? AND date_to<=?')
+        .run(row.platform,row.date_from,row.date_to);
+      this.db.prepare('INSERT INTO marketing_periods VALUES (?,?,?,?)').run(row.platform,row.date_from,row.date_to,id);
+      this.db.prepare("UPDATE marketing_imports SET status='complete' WHERE id=?").run(id);
+      return this.get(id);
+    });
+  }
+  history() {
+    return this.db.prepare('SELECT id FROM marketing_imports ORDER BY created DESC,rowid DESC LIMIT 100').all().map(row=>this.get(row.id));
+  }
+  original(id) {
+    const row=this.row(id);
+    const bytes=this.originals?this.originals.get(id):this.db.prepare('SELECT bytes FROM marketing_originals WHERE id=?').get(id)?.bytes;
+    if (!bytes) throw new MarketingError('ไม่พบไฟล์ต้นฉบับ',404);
+    return {filename:row.filename,bytes};
+  }
+  report(url,{includeSourceReports=false}={}) {
+    return readSync(this.db,marketingReads(url,{includeSourceReports}));
+  }
+}

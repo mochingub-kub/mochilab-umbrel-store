@@ -1,0 +1,63 @@
+name: ZADI Dashboard package and image
+on:
+  pull_request:
+    paths:
+      - 'mochilab-zadi-dashboard/**'
+      - '.github/workflows/zadi-dashboard-image.yml'
+  push:
+    branches: [main, review/zadi-dashboard]
+    paths:
+      - 'mochilab-zadi-dashboard/app/**'
+      - 'mochilab-zadi-dashboard/checks/**'
+      - '.github/workflows/zadi-dashboard-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the code-only image
+        run: |
+          set -euo pipefail
+          app="$PWD/mochilab-zadi-dashboard"
+          docker buildx build --load --tag zadi-dashboard:ci "$app/app"
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:size=16m,mode=1777 \
+            -e ZADI_RUNTIME=/app -v "$app/checks:/checks:ro" \
+            --entrypoint node zadi-dashboard:ci --test /checks/runtime.test.mjs
+          docker run --rm --network none --entrypoint sh zadi-dashboard:ci -ec '
+            test "$(id -u)" = 1000
+            test -z "$(find /app -path /app/node_modules -prune -o -type f \
+              \( -iname "*.sqlite*" -o -iname "*.xlsx" -o -iname "*.csv" -o -name ".env*" \) -print)"
+            node -e '"'"'if (require("/app/review-20261112/test-source/lib/sku-master.json").items.length) process.exit(1)'"'"'
+          '
+
+  publish:
+    if: github.event_name == 'push' && github.repository == 'mochingub-kub/mochilab-umbrel-store'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/mochingub-kub/mochilab-zadi-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish reviewed source by commit and record the digest
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --tag "$IMAGE:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/zadi-image.json" \
+            mochilab-zadi-dashboard/app
+          digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/zadi-image.json")"
+          printf 'Image: `%s:%s@%s`\n' "$IMAGE" "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"

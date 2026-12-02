@@ -1,0 +1,25 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mochilab-zadi-dashboard_server_1
+      APP_PORT: 8787
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    # The release must replace this reference with the CI-published digest.
+    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:review
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,nosuid,nodev,noexec
+    environment:
+      NODE_ENV: production
+      ZADI_BIND: 0.0.0.0
+      ZADI_PORT: 8787
+      ZADI_DB_PATH: /data/zadi.sqlite
+      ZADI_BACKUP_DIR: /data/backups
+    volumes:
+      - ${APP_DATA_DIR}/data:/data

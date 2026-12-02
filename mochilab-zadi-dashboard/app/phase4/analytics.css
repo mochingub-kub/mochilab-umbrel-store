@@ -1,0 +1,46 @@
+.detail-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 24px}
+.detail-heading h1 {margin:0}
+.detail-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.detail-metrics:has(.detail-kpi:nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.detail-kpi {min-width:0}
+.detail-kpi h2 {font-size:13px;color:var(--secondary);margin:0 0 8px}
+.detail-kpi strong {font-size:clamp(20px,3vw,32px);font-weight:550;overflow-wrap:anywhere}
+.detail-kpi:nth-child(1) strong {color:var(--brand)}
+.detail-panel {margin:var(--gap) 0 0;min-width:0}
+.detail-panel h2 {margin:0}
+.detail-tabs {display:flex;gap:8px;margin:var(--gap) 0 0;flex-wrap:wrap}
+.detail-tabs button,.metric-select select {font:inherit;padding:6px 12px;border:1px solid var(--line);color:var(--ink);background:var(--paper);border-radius:8px;min-height:36px}
+.detail-tabs button {cursor:pointer}
+.detail-tabs button[aria-pressed="true"] {background:var(--brand);border-color:var(--brand);color:white}
+.detail-tabs button:focus-visible,.detail-panel summary:focus-visible {outline:2px solid var(--brand);outline-offset:2px}
+.metric-select {display:flex;align-items:center;gap:8px;margin-top:8px}
+.detail-panel summary {cursor:pointer;color:var(--brand)}
+.table-wrap {max-height:520px;overflow:auto;margin-top:12px}
+.table-wrap table {border-collapse:separate;border-spacing:0;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+.table-wrap th,.table-wrap td {border-bottom:1px solid var(--line);padding:8px;max-width:390px;overflow-wrap:anywhere}
+.table-wrap th {position:sticky;top:0;background:var(--paper);color:var(--secondary);font-size:13px;font-weight:500}
+.table-wrap td:first-child,.table-wrap th:first-child {text-align:left}
+.trend-list {display:grid;gap:8px;list-style:none;padding:0;margin:12px 0 0}
+.trend-list li {display:grid;grid-template-columns:105px minmax(0,1fr) minmax(68px,max-content);gap:12px;align-items:center}
+.trend-list meter {width:100%;height:10px}
+.trend-list meter::-webkit-meter-optimum-value {background:var(--brand-tint)}
+.notice {padding:8px 12px;background:#fbf2e8;color:#694622;border-radius:8px;margin:12px 0}
+#detail-status:empty {display:none}
+@media(max-width:759px) {
+  .desktop-detail {display:none}
+  .detail-heading {display:block;margin:12px 0 16px}
+  .detail-metrics,.detail-metrics:has(.detail-kpi:nth-child(3):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .detail-kpi:first-child {grid-column:1/-1}
+  .detail-kpi h2 {font-size:13px}
+  .detail-kpi strong {font-size:22px}
+  .detail-kpi:first-child strong {font-size:32px}
+  .detail-panel summary {min-height:44px;align-content:center}
+  .detail-heading form {margin-top:10px}
+}
+
+@media(max-width:759px) {
+  .detail-heading .live-filters label:nth-child(3),.detail-heading .live-filters button {grid-column:span 3}
+  [data-page="channels"] .detail-kpi:first-child {grid-column:auto}
+  [data-page="channels"] .detail-kpi:first-child strong {font-size:24px}
+  [data-page="marketing"] .detail-kpi:nth-child(4) {display:none}
+}
