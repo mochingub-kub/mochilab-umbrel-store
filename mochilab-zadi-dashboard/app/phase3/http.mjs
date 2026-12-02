@@ -18,13 +18,15 @@ export function installUploadFiles(localFiles) {
 export function connectUploads(store,localFiles) {
   installUploadFiles(localFiles);
   const uploads=new Uploads(store);
+  const route=uploadsRoute(uploads);
   if (process.env.ZADI_MANUAL_UPLOAD_TICK!=='1') {
     const timer=setInterval(()=>{
       try { uploads.tick(); } catch (error) { console.error('Upload worker',error.code??error.name); }
     },300);
     timer.unref();
+    route.stop=()=>clearInterval(timer);
   }
-  return uploadsRoute(uploads);
+  return route;
 }
 
 export function uploadsRoute(uploads,{advance}={}) {

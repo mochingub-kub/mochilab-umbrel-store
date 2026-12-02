@@ -125,6 +125,7 @@ export function startProductionServer(env=process.env) {
     authConfig,
     close:()=>{
       stopBackup();
+      uploadRoute.stop?.();
       return new Promise(resolveClose=>{
         server.close(()=>{store.db.close();resolveClose();});
         server.closeAllConnections?.();
