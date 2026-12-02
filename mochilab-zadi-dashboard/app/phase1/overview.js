@@ -1,5 +1,4 @@
 import {campaignLink,channelLink,ordersLink,productLink} from '../polish/drilldown.mjs';
-import {thaiDate} from '../polish/dates.mjs';
 import {routes} from '../polish/routes.mjs';
 import {request} from './polish/api-client.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
@@ -25,24 +24,12 @@ export function mount(main,signal) {
   }
 
   function render(data,context) {
-    const freshness=main.querySelector('.overview-freshness');
-    const entries=context?.freshness??[];
-    freshness.hidden=!entries.length;
-    freshness.querySelector('ul').replaceChildren(...entries.map(({channel,day,daysBehind})=>{
-      const row=make('li');
-      row.append(make('span',channelLabel(channel)),make('strong',thaiDate(day)));
-      if(daysBehind>3){
-        row.dataset.stale='';
-        row.append(make('span','ห่างจากวันสิ้นสุด '+integer.format(daysBehind)+' วัน','freshness-gap'));
-      }
-      return row;
-    }));
     const prior=data.hasPreviousSalesRows?data.kpis.previous:null;
     const estimateNote=data.channels.find(item=>item.note)?.note;
     const info=main.querySelector('[data-estimate-note]');
     info.hidden=!estimateNote;
     info.querySelector('span').textContent=estimateNote??'';
-    main.querySelector('.definitions').textContent='* ค่าเฉลี่ยต่อออเดอร์ใช้ยอดขายจากออเดอร์ที่นับได้';
+    main.querySelector('.definitions').hidden=true;
     const coverage=main.querySelector('[data-sales-state]');
     coverage.hidden=data.hasSalesRows;
     const keys=['salesCents','orders','aovCents','units'];
@@ -69,8 +56,9 @@ export function mount(main,signal) {
       }
     });
     const scopeNote=comparisonScopeNote(data.comparable);
-    const scope=main.querySelector('[data-sales-scope]');
-    scope.textContent=scopeNote??'';
+    main.querySelector('[data-sales-scope]').hidden=true;
+    const scope=main.querySelector('[data-scope-note]');
+    scope.querySelector('span').textContent=scopeNote??'';
     scope.hidden=!scopeNote;
     const units=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
     main.querySelector('[data-units-per-order]').textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);

@@ -153,12 +153,8 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
       mark.style.top=height/2+'%';
       axis.append(mark);
     }
-    const clipped=values.some(value=>value>ceiling);
-    cap.hidden=!clipped&&!onDay;
-    cap.textContent=[
-      clipped?'จำกัดแกนบนเพื่อให้เห็นวันอื่น · ชี้กราฟหรือใช้ลูกศรเพื่อดูยอดเต็ม':'',
-      onDay?'คลิกวันเพื่อดูออเดอร์':''
-    ].filter(Boolean).join(' · ');
+    cap.hidden=!onDay;
+    cap.textContent=onDay?'คลิกวันในกราฟเพื่อดูออเดอร์ของวันนั้น':'';
     const renderOrder=visible.toReversed();
     for(const line of renderOrder){
       const segments=[];
@@ -304,6 +300,13 @@ export function drawContribution(root,rows,channelHref){
       const end=start+share*100;
       stops.push(`${color(row.channel)} ${start}% ${end}%`);
       segments.push({end,channel:row.channel});
+      if(share>=0.04){
+        const angle=(start+end)/100*Math.PI;
+        const label=element('span','contribution-slice',percentage.format(share));
+        label.style.left=50+38*Math.sin(angle)+'%';
+        label.style.top=50-38*Math.cos(angle)+'%';
+        wheel.append(label);
+      }
       start=end;
     }
   }
