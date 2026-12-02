@@ -138,4 +138,3 @@ function install(iso,index){
 export function enhanceDates(root=document){
   [...root.querySelectorAll('input[data-date-be]')].forEach(install);
 }
-if(typeof document!=='undefined') enhanceDates();

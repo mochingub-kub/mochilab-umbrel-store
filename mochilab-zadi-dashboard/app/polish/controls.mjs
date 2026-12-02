@@ -22,7 +22,7 @@ function button(label,klass){
   return node;
 }
 const summaryDay=value=>value?shortDate.format(new Date(value+'T00:00:00Z')):'';
-function attach(form){
+function attach(form,signal){
   const order=form.id==='filters',main=form.closest('main');
   const returnPoint=document.createComment('Filter form position');
   form.before(returnPoint);
@@ -101,7 +101,7 @@ function attach(form){
   });
   close.addEventListener('click',()=>sheet.close());
   sheet.addEventListener('close',()=>{if(narrow.matches) mobile.focus();});
-  narrow.addEventListener('change',layout);
+  narrow.addEventListener('change',layout,{signal});
   function refresh(period){
     const start=summaryDay(period.from),end=summaryDay(period.to);
     const area=period.platform==='TikTok'?'TikTok Shop':
@@ -129,16 +129,11 @@ function attach(form){
     if(form.dataset.appliedPeriod) return;
     refresh({from:from.value,to:to.value,channel:form.elements.channel?.value,platform:form.elements.platform?.value});
   });
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
   for(const field of [from,to]) observer.observe(field,{attributes:true,attributeFilter:['value']});
   refresh({from:from.value,to:to.value,channel:form.elements.channel?.value,platform:form.elements.platform?.value});
   layout();
 }
-if(typeof document!=='undefined'){
-  for(const form of document.querySelectorAll('.live-filters,#filters')) attach(form);
-  for(const more of document.querySelectorAll('.nav-more')){
-    document.addEventListener('click',event=>{if(more.open&&!more.contains(event.target)) more.open=false;});
-    more.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&more.open){more.open=false;more.querySelector('summary').focus();}
-    });
-  }
+export function enhanceControls(root,signal){
+  for(const form of root.querySelectorAll('.live-filters,#filters')) attach(form,signal);
 }

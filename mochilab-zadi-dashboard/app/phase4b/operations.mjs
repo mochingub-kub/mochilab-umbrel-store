@@ -1,277 +1,274 @@
+import {request} from '/polish/api-client.mjs';
 import {thaiDate} from '/polish/dates.mjs';
 import {moneyColumn,moneyFormatter} from '/polish/money.mjs';
-const output=document.querySelector('#operations-status');
-const escaped=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=moneyFormatter({symbol:false});
-const date=value=>thaiDate(value)||'—';
-const listTable=(headers,rows)=>`<table><thead><tr>${headers.map(header=>`<th scope="col">${header}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>
-  `<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-const queryFrom=form=>new URLSearchParams([...new FormData(form)].filter(([,value])=>value));
-const button=(title,attrs='')=>`<button class="action" type="button" ${attrs}>${title}</button>`;
-async function request(url,options){
-  const response=await fetch(url,options);
-  const result=await response.json();
-  if(!response.ok) throw new Error(result.error??'คำขอไม่สำเร็จ');
-  return result;
-}
-const statusLabels={
-  completed:'สำเร็จ',delivered:'ส่งถึงแล้ว',shipped:'จัดส่งแล้ว','in transit':'กำลังจัดส่ง',
-  'to ship':'รอจัดส่ง','ready to ship':'พร้อมจัดส่ง','awaiting shipment':'รอจัดส่ง',
-  processing:'กำลังดำเนินการ',cancelled:'ยกเลิก',canceled:'ยกเลิก',
-  unpaid:'รอชำระเงิน','pending payment':'รอชำระเงิน','sales active':'เข้าเกณฑ์ขาย',
-  'lost shipment':'สินค้าสูญหาย','credit note':'ใบลดหนี้','unknown':'รอตรวจสถานะ'
-};
-function statusLabel(value){
-  const raw=String(value??'').trim();
-  if(/[ก-๙]/.test(raw)) return raw;
-  return raw?(statusLabels[raw.toLowerCase()]??'รอตรวจสถานะ'):'—';
-}
-function statusPill(value){
-  const text=statusLabel(value);
-  const tone=/ยกเลิก|สูญหาย/.test(text)?'cancel':/สำเร็จ|ส่งถึงแล้ว|จัดส่งแล้ว/.test(text)?'closed':
-    /รอชำระ|ค้างชำระ|รอตรวจ/.test(text)?'warn':'active';
-  return `<span class="status-pill" data-tone="${tone}">${escaped(text)}</span>`;
-}
-const orderTypes={affiliate_sample:'ตัวอย่าง affiliate',has_free_gift:'มีของแถม'};
-function ordersPage(){
-  const form=document.querySelector('#filters'),rows=document.querySelector('#order-rows'),detail=document.querySelector('#order-detail');
-  const counter=document.querySelector('#order-count'),pager=document.querySelector('#order-pager'),exportLink=document.querySelector('#order-export');
-  const sheet=document.querySelector('#order-sheet'),expand=document.querySelector('#order-show-all');
-  const narrow=matchMedia('(max-width:759px)');
-  const detailParent=detail.parentNode;
-  let expanded=false,requestId=0,detailId=0,current=new URLSearchParams(location.search);
-  function layout(){
-    if(narrow.matches) sheet.append(detail);
-    else {
-      if(sheet.open) sheet.close();
-      detailParent.append(detail);
-    }
-  }
-  function setExpanded(value){
-    expanded=value;
-    rows.toggleAttribute('data-preview',!value);
-    pager.toggleAttribute('data-preview',!value);
-    expand.hidden=value||(!rows.querySelector('tr:nth-child(6)')&&!pager.childElementCount);
-    expand.setAttribute('aria-expanded',String(value));
-  }
-  narrow.addEventListener('change',layout);
-  sheet.querySelector('button').addEventListener('click',()=>sheet.close());
-  sheet.addEventListener('close',()=>rows.querySelector('[aria-current=true]')?.focus({preventScroll:true}));
-  expand.addEventListener('click',()=>{
-    setExpanded(true);
-    (rows.querySelector('tr:nth-child(6) button')??pager.querySelector('button'))?.focus({preventScroll:true});
-  });
-  layout();
-  async function load(params){
-    const id=++requestId;
-    detailId++;
-    if(sheet.open) sheet.close();
-    detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p class="meta">เลือกเลขออเดอร์เพื่อดูรายละเอียด</p>';
-    rows.replaceChildren(); pager.replaceChildren(); counter.replaceChildren();
-    expand.hidden=true;
-    exportLink.setAttribute('aria-disabled','true');
-    output.textContent='กำลังค้นหาออเดอร์';
-    try {
-      const result=await request('/api/orders?'+params);
-      if(id!==requestId) return;
-      const {period,terms,statuses,total,page,pageSize}=result;
-      for(const [key,value] of Object.entries({...period,...terms})) {
-        const field=form.elements.namedItem(key);
-        if(field&&key!=='status') field.value=value;
-      }
-      const state=form.elements.namedItem('status');
-      state.replaceChildren(new Option('ทุกสถานะ',''),...[...new Set([...statuses,...(terms.status?[terms.status]:[])])].map(status=>new Option(statusLabel(status),status)));
-      state.value=terms.status;
-      current=new URLSearchParams({...period,...Object.fromEntries(Object.entries(terms).filter(([,value])=>value))});
-      exportLink.href='/api/exports/orders.xlsx?'+current;
-      exportLink.removeAttribute('aria-disabled');
-      const browserQuery=new URLSearchParams(current);
-      if(page>1) browserQuery.set('page',page);
-      history.replaceState(null,'','/orders?'+browserQuery);
-      form.dataset.appliedPeriod=current.toString();
-      form.dispatchEvent(new CustomEvent('zadi:period',{detail:period}));
-      const salesMoney=moneyFormatter({decimals:result.fractionalSales?2:0,symbol:false});
-      rows.innerHTML=result.orders.map(o=>`<tr><td><button class="order-link" data-order="${escaped(o.id.map(encodeURIComponent).join('/'))}">${escaped(o.orderId)}</button>${o.orderType?`<small class="channel-source-note">${escaped(orderTypes[o.orderType])}</small>`:''}</td>
-        <td class="phone-hide-order">${date(o.date)}</td><td>${escaped(o.channel)}</td><td class="phone-hide-order">${statusPill(o.status||o.canonical)}</td>
-        <td class="number">${salesMoney(o.salesCents)}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบออเดอร์ ลองเปลี่ยนตัวกรองหรือช่วงวันที่</td></tr>';
-      counter.textContent=total.toLocaleString('th-TH')+' ออเดอร์';
-      const last=Math.max(1,Math.ceil(total/pageSize));
-      pager.innerHTML=(page>1?button('ก่อนหน้า',`data-page="${page-1}"`):'')+
-        (last>1?`<span>หน้า ${page} / ${last}</span>`:'')+(page<last?button('ถัดไป',`data-page="${page+1}"`):'');
-      setExpanded(expanded);
-      output.textContent='';
-    }catch(error){
-      if(id===requestId) output.textContent=error.message;
-    }
-  }
-  exportLink.addEventListener('click',event=>{if(exportLink.hasAttribute('aria-disabled')) event.preventDefault();});
-  form.addEventListener('submit',event=>{event.preventDefault();expanded=false;load(queryFrom(form));});
-  form.addEventListener('reset',()=>queueMicrotask(()=>{expanded=false;load(new URLSearchParams());}));
-  pager.addEventListener('click',event=>{
-    const page=event.target.dataset.page;
-    if(page){const params=new URLSearchParams(current);params.set('page',page);load(params);}
-  });
-  detail.addEventListener('click',async event=>{
-    const copy=event.target.closest('[data-copy-job]');
-    if(copy) {
-      const id=copy.dataset.copyJob;
-      const message=detail.querySelector('.copy-status');
-      try {
-        await navigator.clipboard.writeText(id);
-        message.textContent='คัดลอกเลขงานแล้ว';
-      } catch {
-        const field=document.createElement('input');
-        field.readOnly=true;
-        field.value=id;
-        field.setAttribute('aria-label','เลขงานนำเข้าเต็ม');
-        message.textContent='เลือกและคัดลอกเลขงาน';
-        message.after(field);
-        field.select();
-      }
-    }
-  });
-  rows.addEventListener('click',async event=>{
-    const link=event.target.closest('[data-order]');
-    if(!link) return;
-    rows.querySelector('[aria-current=true]')?.removeAttribute('aria-current');
-    link.setAttribute('aria-current','true');
-    const id=++detailId;
-    detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p role="status">กำลังโหลด</p>';
-    if(narrow.matches&&!sheet.open) sheet.showModal();
-    try{
-      const o=await request('/api/orders/'+link.dataset.order);
-      if(id!==detailId) return;
-      const job=o.source?.job?.id;
-      const jobCell=job?`<div class="job-copy"><code>${escaped(job.slice(0,8))}</code><button class="action" type="button" data-copy-job="${escaped(job)}">คัดลอก</button></div><p class="copy-status meta" role="status"></p>`:'—';
-      const items=[['วันที่',escaped(date(o.date))],['ช่องทาง',escaped(o.channel)],['สถานะต้นทาง',statusPill(o.status)],['สถานะคำนวณ',statusPill(o.canonical)],
-        ...(o.orderType?[['ประเภทออเดอร์',escaped(orderTypes[o.orderType])]]:[]),
-        ['ยอดขาย (บาท)',money(o.salesCents)],['ยอดเอกสารต้นทาง (บาท)',money(o.sourceAmountCents)],['ยอดคืนที่แจ้ง (บาท)',money(o.refundCents)],
-        ['ไฟล์ต้นทาง',escaped(o.source?.filename)],['งานนำเข้า',jobCell],['รุ่นกติกา',escaped(o.revision)]];
-      const lineMoney=moneyColumn(o.lines.map(line=>line.valueCents),{symbol:false});
-      detail.innerHTML=`<div class="ops-card-head"><h2>${escaped(o.orderId)}</h2></div><dl>${items.map(([key,value])=>
-        `<div><dt>${key}</dt><dd>${value||'—'}</dd></div>`).join('')}</dl>
-        <h3>รายการสินค้า</h3>${o.lines.length?listTable(['สินค้า','จำนวน','คืน','มูลค่า (บาท)'],o.lines.map(l=>
-          [escaped((l.product??'')+(l.sku?' · '+l.sku:'')+(l.lineType==='free_gift'?' · ของแถม':'')),escaped(l.qty??'—'),escaped(l.returned??'—'),lineMoney(l.valueCents)])):
-          '<p class="meta">ไม่มีรายละเอียดรายบรรทัดในข้อมูลที่เก็บไว้</p>'}
-        <h3>ประวัติสถานะจากไฟล์</h3><ul class="ops-hist">${o.revisionHistory.map(h=>`<li>${escaped(statusLabel(h.status))} · ${h.observedAt?'นำเข้า '+date(h.observedAt):'วันที่ออเดอร์ '+date(h.day)}${h.filename?' · '+escaped(h.filename):''}</li>`).join('')||'<li>ไม่มีสถานะในหลักฐานที่เก็บไว้</li>'}</ul>`;
-    }catch(error){
-      if(id===detailId) detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p role="status">'+escaped(error.message)+'</p>';
-    }
-  });
-  load(current);
-}
 
-const channels=['Shopee','TikTok','Facebook','Lazada','Thaimart','Other'];
-const mappingTypes=['Direct SKU','Gift SKU','Gift Alias','Bundle Component','Stock Adjustment'];
-const names={sku:'SKU',category:'หมวดหมู่',name:'ชื่อสินค้า',channel:'ช่องทาง',status:'สถานะต้นทาง',group:'กลุ่มสถานะ',
-  gross:'นับทั้งหมด',sales:'นับยอดขาย',cancelled:'นับยกเลิก',stock:'ตัดสต็อก',parent:'SKU ต้นทาง',component:'SKU ปลายทาง',
-  multiplier:'ตัวคูณ',type:'ประเภท',active:'เปิดใช้',source:'รูปแบบไฟล์',alias:'หัวคอลัมน์ในไฟล์',field:'หัวคอลัมน์มาตรฐาน'};
-const keys={sku:['sku','name','category'],statuses:['channel','status','group','gross','sales','cancelled','stock'],
-  mappings:['channel','parent','component','multiplier','type','active'],fields:['source','alias','field'],channels:['alias','channel']};
-const flags=['gross','sales','cancelled','stock','active'];
-const blank={statuses:{channel:'Shopee',status:'',group:'Sales Active',gross:1,sales:1,cancelled:0,stock:0},mappings:{channel:'Shopee',type:'Direct SKU',multiplier:1,active:true},
-  fields:{source:'shopee'},channels:{channel:'Lazada'}};
-const options=(items,value)=>items.map(item=>`<option${item===value?' selected':''}>${escaped(item)}</option>`).join('');
-function settingsPage(){
-  const forms=[...document.querySelectorAll('form[data-settings]')];
-  let state;
-  const root=form=>form.querySelector('[data-settings-table]');
-  const table=form=>root(form).querySelector('tbody');
-  function cells(kind,row){
-    return keys[kind].map(key=>{
-      const value=row[key],aria=escaped((kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key])+(kind==='sku'?' '+row.sku:''));
-      if(kind==='sku'&&key!=='category') return escaped(key==='name'&&row.mixedCategory?value+' · ชุดผสม':value);
-      if(kind==='sku'&&key==='category'&&state.categoryOptions){
-        return `<select name="category" aria-label="${aria}"><option value="">ยังไม่ระบุหมวด</option>${Object.entries(state.categoryOptions)
-          .map(([key,label])=>`<option value="${escaped(key)}"${key===value?' selected':''}>${escaped(label)}</option>`).join('')}</select>`;
+export function mount(main,signal) {
+  const output=main.querySelector('#operations-status');
+  const escaped=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money=moneyFormatter({symbol:false});
+  const date=value=>thaiDate(value)||'—';
+  const listTable=(headers,rows)=>`<table><thead><tr>${headers.map(header=>`<th scope="col">${header}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>
+    `<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const queryFrom=form=>new URLSearchParams([...new FormData(form)].filter(([,value])=>value));
+  const button=(title,attrs='')=>`<button class="action" type="button" ${attrs}>${title}</button>`;
+  const statusLabels={
+    completed:'สำเร็จ',delivered:'ส่งถึงแล้ว',shipped:'จัดส่งแล้ว','in transit':'กำลังจัดส่ง',
+    'to ship':'รอจัดส่ง','ready to ship':'พร้อมจัดส่ง','awaiting shipment':'รอจัดส่ง',
+    processing:'กำลังดำเนินการ',cancelled:'ยกเลิก',canceled:'ยกเลิก',
+    unpaid:'รอชำระเงิน','pending payment':'รอชำระเงิน','sales active':'เข้าเกณฑ์ขาย',
+    'lost shipment':'สินค้าสูญหาย','credit note':'ใบลดหนี้','unknown':'รอตรวจสถานะ'
+  };
+  function statusLabel(value){
+    const raw=String(value??'').trim();
+    if(/[ก-๙]/.test(raw)) return raw;
+    return raw?(statusLabels[raw.toLowerCase()]??'รอตรวจสถานะ'):'—';
+  }
+  function statusPill(value){
+    const text=statusLabel(value);
+    const tone=/ยกเลิก|สูญหาย/.test(text)?'cancel':/สำเร็จ|ส่งถึงแล้ว|จัดส่งแล้ว/.test(text)?'closed':
+      /รอชำระ|ค้างชำระ|รอตรวจ/.test(text)?'warn':'active';
+    return `<span class="status-pill" data-tone="${tone}">${escaped(text)}</span>`;
+  }
+  const orderTypes={affiliate_sample:'ตัวอย่าง affiliate',has_free_gift:'มีของแถม'};
+  function ordersPage(){
+    const form=main.querySelector('#filters'),rows=main.querySelector('#order-rows'),detail=main.querySelector('#order-detail');
+    const counter=main.querySelector('#order-count'),pager=main.querySelector('#order-pager'),exportLink=main.querySelector('#order-export');
+    const sheet=main.querySelector('#order-sheet'),expand=main.querySelector('#order-show-all');
+    const narrow=matchMedia('(max-width:759px)');
+    const detailParent=detail.parentNode;
+    let expanded=false,requestId=0,detailId=0,current=new URLSearchParams(location.search);
+    function layout(){
+      if(narrow.matches) sheet.append(detail);
+      else {
+        if(sheet.open) sheet.close();
+        detailParent.append(detail);
       }
-      if(flags.includes(key)) return `<input name="${key}" type="checkbox" aria-label="${aria}"${value?' checked':''}>`;
-      const choices=key==='channel'?(kind==='channels'?[...channels,'EVE AND BOY']:channels.filter(channel=>kind!=='mappings'||channel!=='Other')):
-        key==='type'?mappingTypes:key==='source'?Object.keys(state.fieldOptions):key==='field'?state.fieldOptions[row.source]:null;
-      if(choices) return `<select name="${key}" aria-label="${aria}">${options(choices,value)}</select>`;
-      const category=key==='category',multiplier=key==='multiplier';
-      return `<input name="${key}" aria-label="${aria}" value="${escaped(value)}" ${category?'placeholder="ยังไม่ระบุหมวด" maxlength="100"':
-        multiplier?'type="number" min="1" max="100" required':'maxlength="150" required'}>`;
-    }).concat(kind==='sku'?[]:[button('ลบ','data-remove')]);
-  }
-  function draw(form){
-    const kind=form.dataset.settings,items=state[kind==='sku'?'catalog':kind];
-    root(form).innerHTML=listTable([...keys[kind].map(key=>kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key]),...(kind==='sku'?[]:['จัดการ'])],items.map(row=>cells(kind,row)));
-    [...table(form).rows].forEach((tr,index)=>{if(kind==='sku'){
-      tr.dataset.sku=items[index].sku;
-      tr.dataset.observed=String(items[index].observed);
-    }});
-    if(kind==='sku') showCatalog(form);
-    showEmpty(form);
-  }
-  function showEmpty(form){
-    root(form).querySelector('.settings-empty')?.remove();
-    if(!table(form).rows.length){
-      const note=document.createElement('p');
-      note.className='meta settings-empty';
-      note.textContent='ยังไม่มีรายการที่ตั้งค่าไว้';
-      root(form).append(note);
     }
-  }
-  function showCatalog(form){
-    const all=form.querySelector('[data-show-all]').checked||!state.catalog.some(item=>item.observed);
-    for(const row of table(form).rows) row.hidden=!all&&row.dataset.observed==='false';
-  }
-  function serialize(form){
-    const kind=form.dataset.settings;
-    return [...table(form).rows].map(tr=>{
-      if(kind==='sku') return {sku:tr.dataset.sku,category:tr.querySelector('[name="category"]').value.trim()||null};
-      return Object.fromEntries([...tr.querySelectorAll('input,select')].map(field=>[field.name,
-        field.type==='checkbox'?(field.name==='active'?field.checked:Number(field.checked)):
-          field.name==='multiplier'?Number(field.value):field.value.trim()]));
-    }).filter(row=>kind!=='sku'||row.category!==state.catalog.find(item=>item.sku===row.sku).category);
-  }
-  async function initialize(){
-    output.textContent='กำลังโหลดการตั้งค่า';
-    try{
-      state=await request('/api/settings');
-      forms.forEach(draw);
-      output.textContent='';
-    }catch(error){output.textContent=error.message;}
-  }
-  for(const form of forms){
-    const kind=form.dataset.settings;
-    form.addEventListener('click',event=>{
-      if(!state) return;
-      if(event.target.hasAttribute('data-remove')){
-        event.target.closest('tr').remove();
-        showEmpty(form);
+    function setExpanded(value){
+      expanded=value;
+      rows.toggleAttribute('data-preview',!value);
+      pager.toggleAttribute('data-preview',!value);
+      expand.hidden=value||(!rows.querySelector('tr:nth-child(6)')&&!pager.childElementCount);
+      expand.setAttribute('aria-expanded',String(value));
+    }
+    narrow.addEventListener('change',layout,{signal});
+    sheet.querySelector('button').addEventListener('click',()=>sheet.close());
+    sheet.addEventListener('close',()=>rows.querySelector('[aria-current=true]')?.focus({preventScroll:true}));
+    expand.addEventListener('click',()=>{
+      setExpanded(true);
+      (rows.querySelector('tr:nth-child(6) button')??pager.querySelector('button'))?.focus({preventScroll:true});
+    });
+    layout();
+    async function load(params){
+      const id=++requestId;
+      detailId++;
+      if(sheet.open) sheet.close();
+      detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p class="meta">เลือกเลขออเดอร์เพื่อดูรายละเอียด</p>';
+      rows.replaceChildren(); pager.replaceChildren(); counter.replaceChildren();
+      expand.hidden=true;
+      exportLink.setAttribute('aria-disabled','true');
+      output.textContent='กำลังค้นหาออเดอร์';
+      try {
+        const result=await request('/api/orders?'+params);
+        if(signal.aborted||id!==requestId) return;
+        const {period,terms,statuses,total,page,pageSize}=result;
+        for(const [key,value] of Object.entries({...period,...terms})) {
+          const field=form.elements.namedItem(key);
+          if(field&&key!=='status') field.value=value;
+        }
+        const state=form.elements.namedItem('status');
+        state.replaceChildren(new Option('ทุกสถานะ',''),...[...new Set([...statuses,...(terms.status?[terms.status]:[])])].map(status=>new Option(statusLabel(status),status)));
+        state.value=terms.status;
+        current=new URLSearchParams({...period,...Object.fromEntries(Object.entries(terms).filter(([,value])=>value))});
+        exportLink.href='/api/exports/orders.xlsx?'+current;
+        exportLink.removeAttribute('aria-disabled');
+        const browserQuery=new URLSearchParams(current);
+        if(page>1) browserQuery.set('page',page);
+        history.replaceState(history.state,'','/orders?'+browserQuery);
+        form.dataset.appliedPeriod=current.toString();
+        form.dispatchEvent(new CustomEvent('zadi:period',{detail:period}));
+        const salesMoney=moneyFormatter({decimals:result.fractionalSales?2:0,symbol:false});
+        rows.innerHTML=result.orders.map(o=>`<tr><td><button class="order-link" data-order="${escaped(o.id.map(encodeURIComponent).join('/'))}">${escaped(o.orderId)}</button>${o.orderType?`<small class="channel-source-note">${escaped(orderTypes[o.orderType])}</small>`:''}</td>
+          <td class="phone-hide-order">${date(o.date)}</td><td>${escaped(o.channel)}</td><td class="phone-hide-order">${statusPill(o.status||o.canonical)}</td>
+          <td class="number">${salesMoney(o.salesCents)}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบออเดอร์ ลองเปลี่ยนตัวกรองหรือช่วงวันที่</td></tr>';
+        counter.textContent=total.toLocaleString('th-TH')+' ออเดอร์';
+        const last=Math.max(1,Math.ceil(total/pageSize));
+        pager.innerHTML=(page>1?button('ก่อนหน้า',`data-page="${page-1}"`):'')+
+          (last>1?`<span>หน้า ${page} / ${last}</span>`:'')+(page<last?button('ถัดไป',`data-page="${page+1}"`):'');
+        setExpanded(expanded);
+        output.textContent='';
+      }catch(error){
+        if(id===requestId) output.textContent=error.message;
       }
-      if(event.target.hasAttribute('data-add')){
-        const row=table(form).insertRow();
-        for(const cell of cells(kind,blank[kind])) row.insertCell().innerHTML=cell;
-        showEmpty(form);
-        row.querySelector('input,select').focus();
+    }
+    exportLink.addEventListener('click',event=>{if(exportLink.hasAttribute('aria-disabled')) event.preventDefault();});
+    form.addEventListener('submit',event=>{event.preventDefault();expanded=false;load(queryFrom(form));});
+    form.addEventListener('reset',()=>queueMicrotask(()=>{expanded=false;load(new URLSearchParams());}));
+    pager.addEventListener('click',event=>{
+      const page=event.target.dataset.page;
+      if(page){const params=new URLSearchParams(current);params.set('page',page);load(params);}
+    });
+    detail.addEventListener('click',async event=>{
+      const copy=event.target.closest('[data-copy-job]');
+      if(copy) {
+        const id=copy.dataset.copyJob;
+        const message=detail.querySelector('.copy-status');
+        try {
+          await navigator.clipboard.writeText(id);
+          message.textContent='คัดลอกเลขงานแล้ว';
+        } catch {
+          const field=document.createElement('input');
+          field.readOnly=true;
+          field.value=id;
+          field.setAttribute('aria-label','เลขงานนำเข้าเต็ม');
+          message.textContent='เลือกและคัดลอกเลขงาน';
+          message.after(field);
+          field.select();
+        }
       }
     });
-    form.addEventListener('change',event=>{
-      if(kind==='sku'&&event.target.hasAttribute('data-show-all')) showCatalog(form);
-      if(kind==='fields'&&event.target.name==='source') event.target.closest('tr').querySelector('[name=field]').innerHTML=
-        options(state.fieldOptions[event.target.value]);
-    });
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();
-      if(!state) return;
-      const entries=serialize(form);
-      if(kind==='sku'&&!entries.length){output.textContent='ไม่มีหมวดหมู่ที่เปลี่ยน';return;}
-      const actions=forms.flatMap(section=>[...section.querySelectorAll('button')]);
-      actions.forEach(item=>{item.disabled=true;});
-      output.textContent='กำลังบันทึกการตั้งค่า';
+    rows.addEventListener('click',async event=>{
+      const link=event.target.closest('[data-order]');
+      if(!link) return;
+      rows.querySelector('[aria-current=true]')?.removeAttribute('aria-current');
+      link.setAttribute('aria-current','true');
+      const id=++detailId;
+      detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p role="status">กำลังโหลด</p>';
+      if(narrow.matches&&!sheet.open) sheet.showModal();
       try{
-        state=await request('/api/settings/'+kind,{method:'PUT',headers:{'Content-Type':'application/json','X-Zadi-Settings':'1'},
-          body:JSON.stringify({revision:state.revision,entries})});
-        draw(form);
-        output.textContent='บันทึกแล้ว · รุ่น '+state.revision;
-      }catch(error){output.textContent=error.message;}
-      finally{actions.forEach(item=>{item.disabled=false;});}
+        const o=await request('/api/orders/'+link.dataset.order);
+        if(signal.aborted||id!==detailId) return;
+        const job=o.source?.job?.id;
+        const jobCell=job?`<div class="job-copy"><code>${escaped(job.slice(0,8))}</code><button class="action" type="button" data-copy-job="${escaped(job)}">คัดลอก</button></div><p class="copy-status meta" role="status"></p>`:'—';
+        const items=[['วันที่',escaped(date(o.date))],['ช่องทาง',escaped(o.channel)],['สถานะต้นทาง',statusPill(o.status)],['สถานะคำนวณ',statusPill(o.canonical)],
+          ...(o.orderType?[['ประเภทออเดอร์',escaped(orderTypes[o.orderType])]]:[]),
+          ['ยอดขาย (บาท)',money(o.salesCents)],['ยอดเอกสารต้นทาง (บาท)',money(o.sourceAmountCents)],['ยอดคืนที่แจ้ง (บาท)',money(o.refundCents)],
+          ['ไฟล์ต้นทาง',escaped(o.source?.filename)],['งานนำเข้า',jobCell],['รุ่นกติกา',escaped(o.revision)]];
+        const lineMoney=moneyColumn(o.lines.map(line=>line.valueCents),{symbol:false});
+        detail.innerHTML=`<div class="ops-card-head"><h2>${escaped(o.orderId)}</h2></div><dl>${items.map(([key,value])=>
+          `<div><dt>${key}</dt><dd>${value||'—'}</dd></div>`).join('')}</dl>
+          <h3>รายการสินค้า</h3>${o.lines.length?listTable(['สินค้า','จำนวน','คืน','มูลค่า (บาท)'],o.lines.map(l=>
+            [escaped((l.product??'')+(l.sku?' · '+l.sku:'')+(l.lineType==='free_gift'?' · ของแถม':'')),escaped(l.qty??'—'),escaped(l.returned??'—'),lineMoney(l.valueCents)])):
+            '<p class="meta">ไม่มีรายละเอียดรายบรรทัดในข้อมูลที่เก็บไว้</p>'}
+          <h3>ประวัติสถานะจากไฟล์</h3><ul class="ops-hist">${o.revisionHistory.map(h=>`<li>${escaped(statusLabel(h.status))} · ${h.observedAt?'นำเข้า '+date(h.observedAt):'วันที่ออเดอร์ '+date(h.day)}${h.filename?' · '+escaped(h.filename):''}</li>`).join('')||'<li>ไม่มีสถานะในหลักฐานที่เก็บไว้</li>'}</ul>`;
+      }catch(error){
+        if(id===detailId) detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p role="status">'+escaped(error.message)+'</p>';
+      }
     });
+    return load(current);
   }
-  initialize();
+
+  const channels=['Shopee','TikTok','Facebook','Lazada','Thaimart','Other'];
+  const mappingTypes=['Direct SKU','Gift SKU','Gift Alias','Bundle Component','Stock Adjustment'];
+  const names={sku:'SKU',category:'หมวดหมู่',name:'ชื่อสินค้า',channel:'ช่องทาง',status:'สถานะต้นทาง',group:'กลุ่มสถานะ',
+    gross:'นับทั้งหมด',sales:'นับยอดขาย',cancelled:'นับยกเลิก',stock:'ตัดสต็อก',parent:'SKU ต้นทาง',component:'SKU ปลายทาง',
+    multiplier:'ตัวคูณ',type:'ประเภท',active:'เปิดใช้',source:'รูปแบบไฟล์',alias:'หัวคอลัมน์ในไฟล์',field:'หัวคอลัมน์มาตรฐาน'};
+  const keys={sku:['sku','name','category'],statuses:['channel','status','group','gross','sales','cancelled','stock'],
+    mappings:['channel','parent','component','multiplier','type','active'],fields:['source','alias','field'],channels:['alias','channel']};
+  const flags=['gross','sales','cancelled','stock','active'];
+  const blank={statuses:{channel:'Shopee',status:'',group:'Sales Active',gross:1,sales:1,cancelled:0,stock:0},mappings:{channel:'Shopee',type:'Direct SKU',multiplier:1,active:true},
+    fields:{source:'shopee'},channels:{channel:'Lazada'}};
+  const options=(items,value)=>items.map(item=>`<option${item===value?' selected':''}>${escaped(item)}</option>`).join('');
+  function settingsPage(){
+    const forms=[...main.querySelectorAll('form[data-settings]')];
+    let state;
+    const root=form=>form.querySelector('[data-settings-table]');
+    const table=form=>root(form).querySelector('tbody');
+    function cells(kind,row){
+      return keys[kind].map(key=>{
+        const value=row[key],aria=escaped((kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key])+(kind==='sku'?' '+row.sku:''));
+        if(kind==='sku'&&key!=='category') return escaped(key==='name'&&row.mixedCategory?value+' · ชุดผสม':value);
+        if(kind==='sku'&&key==='category'&&state.categoryOptions){
+          return `<select name="category" aria-label="${aria}"><option value="">ยังไม่ระบุหมวด</option>${Object.entries(state.categoryOptions)
+            .map(([key,label])=>`<option value="${escaped(key)}"${key===value?' selected':''}>${escaped(label)}</option>`).join('')}</select>`;
+        }
+        if(flags.includes(key)) return `<input name="${key}" type="checkbox" aria-label="${aria}"${value?' checked':''}>`;
+        const choices=key==='channel'?(kind==='channels'?[...channels,'EVE AND BOY']:channels.filter(channel=>kind!=='mappings'||channel!=='Other')):
+          key==='type'?mappingTypes:key==='source'?Object.keys(state.fieldOptions):key==='field'?state.fieldOptions[row.source]:null;
+        if(choices) return `<select name="${key}" aria-label="${aria}">${options(choices,value)}</select>`;
+        const category=key==='category',multiplier=key==='multiplier';
+        return `<input name="${key}" aria-label="${aria}" value="${escaped(value)}" ${category?'placeholder="ยังไม่ระบุหมวด" maxlength="100"':
+          multiplier?'type="number" min="1" max="100" required':'maxlength="150" required'}>`;
+      }).concat(kind==='sku'?[]:[button('ลบ','data-remove')]);
+    }
+    function draw(form){
+      const kind=form.dataset.settings,items=state[kind==='sku'?'catalog':kind];
+      root(form).innerHTML=listTable([...keys[kind].map(key=>kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key]),...(kind==='sku'?[]:['จัดการ'])],items.map(row=>cells(kind,row)));
+      [...table(form).rows].forEach((tr,index)=>{if(kind==='sku'){
+        tr.dataset.sku=items[index].sku;
+        tr.dataset.observed=String(items[index].observed);
+      }});
+      if(kind==='sku') showCatalog(form);
+      showEmpty(form);
+    }
+    function showEmpty(form){
+      root(form).querySelector('.settings-empty')?.remove();
+      if(!table(form).rows.length){
+        const note=document.createElement('p');
+        note.className='meta settings-empty';
+        note.textContent='ยังไม่มีรายการที่ตั้งค่าไว้';
+        root(form).append(note);
+      }
+    }
+    function showCatalog(form){
+      const all=form.querySelector('[data-show-all]').checked||!state.catalog.some(item=>item.observed);
+      for(const row of table(form).rows) row.hidden=!all&&row.dataset.observed==='false';
+    }
+    function serialize(form){
+      const kind=form.dataset.settings;
+      return [...table(form).rows].map(tr=>{
+        if(kind==='sku') return {sku:tr.dataset.sku,category:tr.querySelector('[name="category"]').value.trim()||null};
+        return Object.fromEntries([...tr.querySelectorAll('input,select')].map(field=>[field.name,
+          field.type==='checkbox'?(field.name==='active'?field.checked:Number(field.checked)):
+            field.name==='multiplier'?Number(field.value):field.value.trim()]));
+      }).filter(row=>kind!=='sku'||row.category!==state.catalog.find(item=>item.sku===row.sku).category);
+    }
+    async function initialize(){
+      output.textContent='กำลังโหลดการตั้งค่า';
+      try{
+        state=await request('/api/settings');
+        forms.forEach(draw);
+        output.textContent='';
+      }catch(error){output.textContent=error.message;}
+    }
+    for(const form of forms){
+      const kind=form.dataset.settings;
+      form.addEventListener('click',event=>{
+        if(!state) return;
+        if(event.target.hasAttribute('data-remove')){
+          event.target.closest('tr').remove();
+          showEmpty(form);
+        }
+        if(event.target.hasAttribute('data-add')){
+          const row=table(form).insertRow();
+          for(const cell of cells(kind,blank[kind])) row.insertCell().innerHTML=cell;
+          showEmpty(form);
+          row.querySelector('input,select').focus();
+        }
+      });
+      form.addEventListener('change',event=>{
+        if(kind==='sku'&&event.target.hasAttribute('data-show-all')) showCatalog(form);
+        if(kind==='fields'&&event.target.name==='source') event.target.closest('tr').querySelector('[name=field]').innerHTML=
+          options(state.fieldOptions[event.target.value]);
+      });
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        if(!state) return;
+        const entries=serialize(form);
+        if(kind==='sku'&&!entries.length){output.textContent='ไม่มีหมวดหมู่ที่เปลี่ยน';return;}
+        const actions=forms.flatMap(section=>[...section.querySelectorAll('button')]);
+        actions.forEach(item=>{item.disabled=true;});
+        output.textContent='กำลังบันทึกการตั้งค่า';
+        try{
+          state=await request('/api/settings/'+kind,{method:'PUT',headers:{'Content-Type':'application/json','X-Zadi-Settings':'1'},
+            body:JSON.stringify({revision:state.revision,entries})});
+          draw(form);
+          output.textContent='บันทึกแล้ว · รุ่น '+state.revision;
+        }catch(error){output.textContent=error.message;}
+        finally{actions.forEach(item=>{item.disabled=false;});}
+      });
+    }
+    return initialize();
+  }
+  return main.dataset.page==='orders'?ordersPage():settingsPage();
 }
-if(document.querySelector('main').dataset.page==='orders') ordersPage();
-else settingsPage();

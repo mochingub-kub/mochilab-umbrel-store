@@ -12,6 +12,7 @@ COPY phase3 ./phase3
 COPY phase4 ./phase4
 COPY phase4b ./phase4b
 COPY polish ./polish
+COPY icons ./icons
 COPY review-20261112/test-source/lib ./review-20261112/test-source/lib
 
 USER 1000:1000
