@@ -67,7 +67,7 @@ export function startProductionServer(env=process.env) {
 
       if(/^\/api\/(?:orders|settings|exports)(?:$|\/)/.test(url.pathname)) return operationsRoute(req,res,url,json);
       if(url.pathname==='/api/uploads'||url.pathname.startsWith('/api/uploads/')) return uploadRoute(req,res,url,json);
-      if(/^\/api\/(?:products$|channels$|marketing$|marketing-imports(?:$|\/))/.test(url.pathname)) return analyticsRoute(req,res,url,json);
+      if(/^\/api\/(?:products$|channels$|compare$|marketing$|marketing-imports(?:$|\/))/.test(url.pathname)) return analyticsRoute(req,res,url,json);
       if(req.method!=='GET') return json(res,405,{error:'GET required'});
 
       if(versioned.has(url.pathname)) {

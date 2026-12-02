@@ -435,3 +435,27 @@ main input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;verti
 }
 
 [data-trend-chart][hidden],.report-empty[hidden],.shared-scope[hidden]{display:none}
+
+.compare-filters{position:relative;display:flex;align-items:end;flex-wrap:wrap;gap:var(--step-2)}
+.compare-filters :is(select,.compare-action,.range-trigger){
+  height:var(--control-height);padding-inline:12px;border:1px solid var(--line);border-radius:var(--control-radius);background-color:var(--paper);color:var(--ink);font:inherit
+}
+.compare-filters select{padding-inline-end:30px}
+.compare-filters button{cursor:pointer}
+.compare-filters .compare-primary{background:var(--brand);color:var(--paper)}
+.compare-filters .range-panel{position:absolute;inset:calc(100% + 4px) auto auto 0;width:min(590px,100%);max-width:none;z-index:12;box-shadow:0 8px 24px #24194424}
+.compare-filters .filter-label{font-size:12px;line-height:16px;font-weight:500;color:var(--secondary)}
+.compare-page [data-compare-status]:empty{display:none}
+.compare-page [data-compare-content]{margin-top:var(--step-4)}
+.compare-page .detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--step-3)}
+.compare-page .detail-kpi{display:grid;align-content:start;gap:var(--step-1)}
+.compare-page .detail-kpi strong{font-size:26px;line-height:1.25;overflow-wrap:anywhere}
+.compare-page .detail-kpi .meta{margin:0;color:var(--secondary);font-size:12px}
+.trend-plot:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.compare-coverage,.compare-drivers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--step-4)}
+.compare-coverage>div{display:grid;gap:4px;padding:var(--step-3);border:1px solid var(--line);border-radius:var(--control-radius);background:var(--paper)}
+.compare-page :is(.detail-panel,.driver-title){margin-top:var(--step-4)}
+.compare-page table{width:100%;border-collapse:collapse}
+.compare-page :is(th,td){padding:8px 12px;text-align:end;font-variant-numeric:tabular-nums}
+.compare-page :is(th,td):first-child{text-align:start}
+@media(max-width:759px){.compare-page .desktop-feature{display:none}}

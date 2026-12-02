@@ -7,7 +7,7 @@ const pages=new Map([...document.querySelectorAll('template[data-zadi-page]')]
   .map(template=>[template.dataset.zadiPage,template]));
 const navigation='.zadi-nav a';
 const sales=new Set([routes.overview,routes.products,routes.channels,routes.orders]);
-const reports=new Set([...sales,routes.marketing]);
+const reports=new Set([...sales,routes.marketing,routes.compare]);
 const remembered=new Map();
 const filters=new URLSearchParams();
 const existing=document.querySelector('link[data-page-style]');
@@ -46,7 +46,7 @@ function destination(path){
     if(path===routes.marketing&&target.get('compare')==='calendar-month'&&
       (start!==remembered.get(path)?.get('from')||end!==remembered.get(path)?.get('to'))) target.delete('compare');
   }
-  if(sales.has(path)&&filters.get('channel')) target.set('channel',filters.get('channel'));
+  if((sales.has(path)||path===routes.compare)&&filters.get('channel')) target.set('channel',filters.get('channel'));
   next.search=target.toString();
   return next;
 }

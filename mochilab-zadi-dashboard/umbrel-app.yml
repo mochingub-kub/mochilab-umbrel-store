@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.0"
+version: "0.3.1"
 port: 18083
 storage:
   dataRoot: data
@@ -28,8 +28,6 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  จัดเมนูใหม่เป็นภาพรวม เจาะลึก เปรียบเทียบ การตลาดและแคมเปญ พร้อมเมนูจัดการ
-  จัดขนาดตัวกรองให้เสมอกันและแสดงช่วงวันที่ก่อนตัวเลขบนมือถือ
-  รายละเอียดกราฟอยู่ในพื้นที่กราฟหรือด้านล่างโดยเว้นปุ่มและคำอธิบายเส้น
-  แสดงขีดเมื่อคำนวณค่าไม่ได้ และเปิดให้ตรวจและยืนยันไฟล์บนมือถือ
-  ลิงก์เดิมพาไปยังหน้าที่เกี่ยวข้องพร้อมพารามิเตอร์ตัวกรอง
+  เพิ่มหน้าเปรียบเทียบสองช่วง เลือกวันและช่องทางได้อิสระ พร้อมผลต่างและกราฟตามลำดับวัน
+  แสดงวันที่พบข้อมูล และงดเปอร์เซ็นต์เมื่อขอบเขตข้อมูลเทียบกันไม่ได้
+  แสดงสินค้าที่เพิ่มหรือลดยอด พร้อมยอดของทั้งสองช่วง

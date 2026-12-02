@@ -105,7 +105,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   for (const path of ['/', '/insights/products', '/insights/channels', '/growth/analytics', '/manage/data',
     '/insights/orders', '/manage/settings', '/compare', '/growth/campaigns',
     '/overview.js', '/analytics-view.mjs', '/data-page.mjs', '/operations.mjs',
-    '/polish/controls.mjs', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
+    '/polish/controls.mjs', '/api/compare', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
     const response = await call(path, owner);
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
@@ -297,4 +297,30 @@ test('Marketing compares calendar months, returns partial baselines, and keeps c
   const custom=await get('2026-12-01','2026-12-02');
   assert.equal(custom.calendarComparison,false);
   assert.equal(custom.previous.from,'2026-11-29');
+});
+
+
+test('comparison keeps independent windows, missing days and full-coverage growth distinct', async t=>{
+  const {request}=await importApp(t);
+  const {compareSales}=await load('phase4/compare.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'zadi-compare-'));
+  const store=new Store(join(dir,'report.sqlite'));
+  t.after(()=>{store.db.close();rmSync(dir,{recursive:true,force:true});});
+  const add=store.db.prepare(`INSERT INTO sales_day_channel(day,channel,sales,orders,units,reported,gross,cancelled,commercial,issues,returns,unknown_sku,missing_zort,baskets,qa)
+    VALUES(?,'Shopee',?,?,?,1,1,0,1,0,0,0,0,?, '{}')`);
+  const basket=JSON.stringify([[0,0],[0,0],[0,0],[0,0],[0,0]]);
+  for(const row of [['2026-10-01',1000,1,2],['2026-10-02',0,0,0],['2026-11-02',3000,1,1],['2026-11-03',1000,1,2]])
+    add.run(...row,basket);
+  const run=(aTo='2026-10-02',bTo='2026-11-03')=>compareSales(store.db,new URL(
+    `http://test/api/compare?aFrom=2026-10-01&aTo=${aTo}&bFrom=2026-11-02&bTo=${bTo}&channel=Shopee`));
+  const complete=run();
+  assert.deepEqual(complete.metrics.salesCents,{a:1000,b:4000,diff:3000,growth:3});
+  assert.equal(complete.days[1].a.salesCents,0);
+  const partial=run('2026-10-03');
+  assert.equal(partial.days[2].a.salesCents,null);
+  assert.equal(partial.days[2].b,null);
+  assert.equal(partial.metrics.salesCents.growth,null);
+  assert.equal(partial.metrics.salesCents.diff,3000);
+  const response=await request('/api/compare?aFrom=2026-11-01');
+  assert.equal(response.status,400);
 });
