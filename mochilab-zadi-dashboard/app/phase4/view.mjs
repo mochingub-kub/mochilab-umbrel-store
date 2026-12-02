@@ -1,7 +1,6 @@
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';
-import {plotMarkup} from '../polish/dots.mjs';
 import {change,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
 import {esc} from '../phase3/data-view.mjs';
 
@@ -41,7 +40,7 @@ const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirst
   });
   return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
-const dots=(title,trend)=>trend?.rows.length?`<section class="panel detail-panel detail-chart" data-dot-chart><div class="panel-head"><h2>${title}</h2><span class="panel-note">เลือกช่วงเพื่อดูยอด</span></div>${plotMarkup()}</section>`:'';
+const trendPanel=(title,trend)=>trend?.rows.length?`<section class="panel detail-panel detail-chart" data-trend-chart><div class="panel-head"><h2>${title}</h2></div><div class="trend-body"></div></section>`:'';
 const panel=(title,body)=>`<section class="panel detail-panel"><h2>${h(title)}</h2>${body}</section>`;
 const options=(entries,current)=>Object.entries(entries).map(([key,name])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(name)}</option>`).join('');
 export function controls(page,period={}) {
@@ -72,7 +71,7 @@ function productView(data,limit,settingsAvailable) {
   return metrics([comparableMetric('ยอดขายสินค้า','salesCents',data,money),
     comparableMetric('ชิ้นที่ขาย','units',data),['SKU ที่มียอด',summary.skus,comparison.skus]])+
     (summary.units===0&&summary.salesCents===0?'<p class="notice">ไม่มียอดขายในช่วงนี้</p>':'')+
-    dots(trend?.unit==='month'?'ยอดขายสินค้ารายเดือน':'ยอดขายสินค้ารายวัน',trend)+
+    trendPanel(trend?.unit==='month'?'แนวโน้มสินค้ารายเดือน':'แนวโน้มสินค้ารายวัน',trend)+
     categoryPanel+categoryLink+
     `<div class="desktop-detail">${panel('ยอดขายรายสินค้า','<p class="meta">เทียบกับช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน</p>'+chart)}</div>`;
 }
@@ -98,7 +97,8 @@ function channelView(data,tab) {
     ['มัธยฐานออเดอร์',data.period?.channel==='EVE AND BOY'?null:summary.medianCents,comparison.medianCents,money]])+
     (estimateNote||sampleNotes?`<div class="channel-context">${estimateNote+sampleNotes}</div>`:'')+
     (summary.units===0&&summary.salesCents===0?'<p class="notice">ไม่มียอดขายในช่วงนี้</p>':'')+
-    dots(trend.unit==='month'?'ยอดขายตามเดือน':'ยอดขายตามวัน',trend)+`<div class="desktop-detail">${tabBar('channels',tab)}${body}</div>`;
+    trendPanel(trend.unit==='month'?'แนวโน้มรายเดือน':'แนวโน้มรายวัน',trend)+
+    panel('ยอดขายตามช่องทาง','<div class="contribution" data-contribution></div>')+`<div class="desktop-detail">${tabBar('channels',tab)}${body}</div>`;
 }
 function marketing(data,tab,metric,limit) {
   const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays,

@@ -127,11 +127,26 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   const api=await call('/api/overview',owner);
   assert.equal(api.headers.get('cache-control'),'private, no-store');
   assert.equal(api.headers.get('cdn-cache-control'),'no-store');
-  await api.arrayBuffer();
+  const overview=await api.json();
+  assert.equal(overview.daily.reduce((sum,row)=>sum+row.orders,0),overview.kpis.current.orders);
+  for(const [page,query] of [['overview','from=2026-11-01&to=2026-11-29'],
+    ['channels','from=2026-04-01&to=2026-11-29']]){
+    const response=await call('/api/'+page+'?'+query,owner);
+    assert.equal(response.status,200);
+    const report=await response.json();
+    const rows=report.daily??report.trend.rows;
+    assert.equal(rows.reduce((sum,row)=>sum+row.previousOrders,0),(report.kpis?.previous??report.comparison).orders);
+    for(const row of rows) for(const key of ['salesCents','orders']){
+      assert.equal(Object.values(row.byChannel).reduce((sum,channel)=>sum+channel[key],0),row[key]);
+    }
+  }
   if (process.env.ZADI_TEST_SNAPSHOT) {
     const response = await call('/api/overview?from=2026-11-01&to=2026-11-29', owner);
-    assert.deepEqual((await response.json()).kpis.current,
-      {salesCents: 16613475, units: 668, orders: 155, aovCents: 97466});
+    const november=await response.json();
+    assert.deepEqual(november.kpis.current,{salesCents:16613475,units:668,orders:155,aovCents:97466});
+    const eve=await (await call('/api/overview?from=2026-11-01&to=2026-11-29&channel=EVE%20AND%20BOY',owner)).json();
+    assert.equal(eve.unitsPerOrder,null);
+    assert.equal(november.unitsPerOrder,(668-eve.kpis.current.units)/155);
   }
   const backup = runOnlineBackup(db, join(dir, 'backups'));
   assert.ok(backup.size > 0);

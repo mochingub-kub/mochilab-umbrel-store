@@ -20,4 +20,4 @@ export function sharedPage(html,active,files){
     .replace('</head>',`<style>${css}</style></head>`)
     .replace('</body>','<script type="module" src="/polish/controls.mjs"></script></body>');
 }
-export const sharedFiles=new Map(['dates','dots','delta','controls','money','categories'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+export const sharedFiles=new Map(['dates','trend-scale','trends','range-picker','delta','controls','money','categories'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));

@@ -1,4 +1,4 @@
-import './dates.mjs';
+import {installRange} from './range-picker.mjs';
 
 const shortDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
 const todayBangkok=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());
@@ -27,44 +27,13 @@ function attach(form,signal){
   const returnPoint=document.createComment('Filter form position');
   form.before(returnPoint);
   form.classList.add('shared-filter-form');
-  const presets=text('div','presets');
-  presets.setAttribute('role','group');
-  presets.setAttribute('aria-label','ช่วงวันที่');
-  for(const [key,label] of options){
-    const option=button(label,'preset');
-    option.dataset.preset=key;
-    option.setAttribute('aria-pressed','false');
-    presets.append(option);
-  }
-  const custom=button('กำหนดเอง','preset preset-custom');
-  custom.setAttribute('aria-expanded','false');
-  presets.append(custom);
-  form.prepend(presets);
-  const fields=[...form.querySelectorAll('.be-date')];
+  const range=installRange(form,{presets:options,presetRange,today:todayBangkok,signal,order});
   for(const label of form.querySelectorAll('label')){
     const caption=label.firstChild;
     if(caption?.nodeType===Node.TEXT_NODE&&caption.textContent.trim()){
       caption.replaceWith(text('span','filter-label',caption.textContent.trim()));
     } else if(label.firstElementChild?.tagName==='SPAN') label.firstElementChild.classList.add('filter-label');
   }
-  function showDates(open){
-    form.classList.toggle('custom-dates',open);
-    custom.setAttribute('aria-expanded',String(open));
-  }
-  custom.addEventListener('click',()=>{
-    const open=!form.classList.contains('custom-dates');
-    showDates(open);
-    if(open) fields[0]?.querySelector('input[type=text]')?.focus();
-  });
-  presets.addEventListener('click',event=>{
-    const key=event.target.closest('[data-preset]')?.dataset.preset;
-    if(!key) return;
-    const period=presetRange(key);
-    for(const [name,value] of Object.entries(period)) form.elements[name].value=value;
-    showDates(false);
-    requestAnimationFrame(()=>form.requestSubmit());
-  });
-
   const mobile=button(order?'ค้นหา':'ช่วงวันที่และตัวกรอง','mobile-filter-toggle');
   mobile.setAttribute('aria-haspopup','dialog');
   mobile.setAttribute('aria-controls','report-filter-sheet');
@@ -100,7 +69,7 @@ function attach(form,signal){
     if(narrow.matches) sheet.showModal();
   });
   close.addEventListener('click',()=>sheet.close());
-  sheet.addEventListener('close',()=>{if(narrow.matches) mobile.focus();});
+  sheet.addEventListener('close',()=>{range.hide();if(narrow.matches) mobile.focus();});
   narrow.addEventListener('change',layout,{signal});
   function refresh(period){
     const start=summaryDay(period.from),end=summaryDay(period.to);
@@ -109,16 +78,7 @@ function attach(form,signal){
     const text=[start&&end?(start===end?start:start+'–'+end):'',area].filter(Boolean).join(' · ');
     current.textContent=text||'ช่วงวันที่และตัวกรอง';
     mobile.setAttribute('aria-label',(order?'ค้นหาออเดอร์':'เปิดตัวกรอง')+' '+text);
-    let isPreset=false;
-    for(const item of presets.querySelectorAll('[data-preset]')){
-      const value=presetRange(item.dataset.preset);
-      const selected=value.from===period.from&&value.to===period.to;
-      item.setAttribute('aria-pressed',String(selected));
-      isPreset||=selected;
-    }
-    const customPeriod=!isPreset&&start&&end?(start===end?start:start+'–'+end):'';
-    if(customPeriod) custom.dataset.range=customPeriod;
-    else delete custom.dataset.range;
+    range.sync(period);
   }
   form.addEventListener('zadi:period',event=>{
     refresh(event.detail);

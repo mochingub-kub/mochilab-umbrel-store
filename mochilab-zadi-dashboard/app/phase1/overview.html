@@ -588,20 +588,19 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
       <p class="metric-value number">—</p>
       <div class="metric-foot"></div>
     </article>
+    <article class="metric">
+      <p class="metric-label">ชิ้นต่อออเดอร์</p>
+      <p class="metric-value number" data-units-per-order>—</p>
+      <div class="metric-foot"><span class="kpi-baseline">เฉพาะออเดอร์จริง</span></div>
+    </article>
   </section>
 
   <div class="content-grid">
-    <section class="panel chart-panel" data-dot-chart aria-labelledby="daily-title">
+    <section class="panel chart-panel" data-trend-chart aria-labelledby="daily-title">
       <div class="panel-head">
-        <h2 id="daily-title">ยอดขายรายวัน</h2>
-        <span class="panel-note">เลือกวันเพื่อดูยอด</span>
+        <h2 id="daily-title">แนวโน้มยอดขายและออเดอร์</h2>
       </div>
-      <div class="dot-scroll" tabindex="0" aria-label="กราฟยอดขาย เลื่อนเพื่อดูทุกวัน"><div class="plot">
-        <ul class="plot-y number" aria-hidden="true"></ul>
-        <div class="columns" role="group" aria-label="เลือกวันที่เพื่อดูยอดขาย"></div>
-        <div class="chart-value number" aria-live="polite" aria-atomic="true" hidden><span class="tip-current"><span class="tip-date"></span><strong></strong></span><span class="tip-prior">ช่วงก่อน <span></span></span></div>
-        <ul class="plot-x number" aria-hidden="true"></ul>
-      </div></div>
+      <div class="trend-body"></div>
     </section>
 
     <div class="overview-secondary">
@@ -626,7 +625,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
           <h2 id="channel-title">ยอดขายตามช่องทาง</h2>
           <span class="panel-note">สัดส่วนยอดรวม</span>
         </div>
-        <ul class="channels number"></ul>
+        <div class="contribution" data-contribution></div>
       </section>
     </div>
   </div>
