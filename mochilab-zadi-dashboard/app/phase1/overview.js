@@ -28,9 +28,13 @@ export function mount(main,signal) {
     const freshness=main.querySelector('.overview-freshness');
     const entries=context?.freshness??[];
     freshness.hidden=!entries.length;
-    freshness.querySelector('ul').replaceChildren(...entries.map(({channel,day})=>{
+    freshness.querySelector('ul').replaceChildren(...entries.map(({channel,day,daysBehind})=>{
       const row=make('li');
-      row.append(make('span',channelLabel(channel)),make('strong',day?thaiDate(day):'—'));
+      row.append(make('span',channelLabel(channel)),make('strong',thaiDate(day)));
+      if(daysBehind>3){
+        row.dataset.stale='';
+        row.append(make('span','ห่างจากวันสิ้นสุด '+integer.format(daysBehind)+' วัน','freshness-gap'));
+      }
       return row;
     }));
     const prior=data.hasPreviousSalesRows?data.kpis.previous:null;

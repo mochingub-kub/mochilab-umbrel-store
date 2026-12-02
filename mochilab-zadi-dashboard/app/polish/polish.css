@@ -301,9 +301,8 @@ main input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;verti
 .trend-frame{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-rows:clamp(164px,20vw,220px) 30px;column-gap:7px;padding-inline-end:4px}
 .trend-plot{position:relative;min-width:0;cursor:crosshair;touch-action:pan-y}
 .trend-plot>svg{display:block;width:100%;height:100%;overflow:visible}
-.trend-line,.trend-gridline,.trend-cap{fill:none;vector-effect:non-scaling-stroke}
+.trend-line,.trend-gridline{fill:none;vector-effect:non-scaling-stroke}
 .trend-line{stroke-width:2;stroke-linecap:round}
-.trend-cap{stroke-width:3;paint-order:stroke}
 .trend-gridline{stroke:var(--line);stroke-width:1}
 .trend-fill{fill:var(--brand);opacity:.08}
 .trend-axis,.trend-dates{position:relative;color:var(--secondary);font-size:12px;font-variant-numeric:tabular-nums}
@@ -600,10 +599,12 @@ main :is(.shared-filter-form label,.shared-filter-form .range-field,.compare-fil
 #order-sheet #order-detail>h2:first-child{display:none}
 #order-sheet::backdrop{background:#20183070}
 @media(min-width:760px){
-  #overview .kpis{grid-template-columns:minmax(250px,1.5fr) minmax(140px,1fr) minmax(160px,1fr);gap:10px 14px}
+  #overview .kpis{grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 14px}
+  #overview .kpis>.metric{grid-column:span 3}
+  #overview .kpis>.metric-sales{grid-column:span 6}
   #overview .metric-sales .metric-value{font-size:clamp(30px,4vw,52px)}
   #overview .kpis .metric:nth-child(2) .metric-value,#overview .kpis .metric:nth-child(3) .metric-value{font-size:30px}
-  #overview .kpis .metric:nth-child(n+4){padding:8px 14px;min-height:0;grid-row:2}
+  #overview .kpis .metric:nth-child(n+4){padding:8px 14px;min-height:0;grid-row:2;grid-column:span 6}
   #overview .kpis .metric:nth-child(n+4) .metric-value{font-size:20px;margin-block:1px}
   #overview .content-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"chart chart" "products channels" "attention attention"}
   #overview .overview-secondary{display:contents}
@@ -649,6 +650,8 @@ main :is(.shared-filter-form label,.shared-filter-form .range-field,.compare-fil
 .overview-freshness ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
 .overview-freshness li{display:flex;gap:7px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px}
 .overview-freshness li strong{font-variant-numeric:tabular-nums}
+.overview-freshness li[data-stale]{border-color:#d9b98d;background:#fbf1e4;color:#6a4318;flex-wrap:wrap}
+.freshness-gap{font-size:11px}
 .compare-presets{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .compare-presets button{
   min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;
@@ -667,3 +670,8 @@ main :is(.shared-filter-form label,.shared-filter-form .range-field,.compare-fil
 .product-detail-head h2{margin:0}
 .product-detail-head>a{flex:none}
 @media(max-width:759px){.product-detail:not([hidden])~.phone-desktop-note{display:none}}
+@media(min-width:760px){
+  .product-detail .contribution{gap:12px 20px}
+  .product-detail .contribution-wheel{width:148px}
+  .product-detail .contribution-legend{flex:0 1 390px}
+}

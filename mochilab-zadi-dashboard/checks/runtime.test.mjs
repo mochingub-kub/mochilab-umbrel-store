@@ -375,7 +375,8 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
     return response.json();
   };
   assert.equal((await context('Shopee')).campaigns.length,2);
-  assert.deepEqual((await context('Facebook')).freshness,[{channel:'Facebook',day:null}]);
+  assert.deepEqual((await context('Facebook')).freshness,[]);
+  assert.deepEqual((await context('Shopee')).freshness,[{channel:'Shopee',day:'2026-11-02',daysBehind:28}]);
   assert.equal((await context('TikTok')).campaigns.length,0);
   assert.equal((await call('','POST',{...sample,channel:'Facebook',name:'แคมเปญ Facebook'})).status,201);
   const combined=await (await call('?month=2026-11&channel=TikTok,Shopee')).json();
@@ -478,4 +479,23 @@ test('comparison presets align Bangkok month-to-date and clamp last-year leap da
   assert.deepEqual(yearPair({from:'2024-02-29',to:'2024-03-05'}),{
     a:{from:'2023-02-28',to:'2023-03-05'},b:{from:'2024-02-29',to:'2024-03-05'}
   });
+});
+
+test('freshness respects the selected range, recent selling history and its end date',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zadi-freshness-'));
+  const store=new Store(join(dir,'freshness.sqlite'));
+  t.after(()=>{store.db.close();rmSync(dir,{recursive:true,force:true});});
+  const day=store.db.prepare(`INSERT INTO sales_day_channel(day,channel,sales,orders,units,reported,gross,cancelled,commercial,issues,returns,unknown_sku,missing_zort,baskets,qa)
+    VALUES(?,?,?,0,0,1,1,0,0,0,0,0,0,'[]','{}')`);
+  for(const row of [
+    ['2026-09-01','Thaimart',100],['2026-09-02','Facebook',100],['2026-09-25','Lazada',0],
+    ['2026-11-10','Other',0],['2026-11-27','Shopee',100],['2026-12-01','Shopee',100]
+  ]) day.run(...row);
+  const {overviewContext}=await load('phase4/drilldown.mjs');
+  const report=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30'));
+  assert.deepEqual(report.freshness,[
+    {channel:'Shopee',day:'2026-11-27',daysBehind:3},
+    {channel:'Facebook',day:'2026-09-02',daysBehind:89},
+    {channel:'Other',day:'2026-11-10',daysBehind:20}
+  ]);
 });

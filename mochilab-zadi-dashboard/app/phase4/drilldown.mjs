@@ -41,13 +41,23 @@ export function productDetail(db,url) {
 export function overviewContext(db,url) {
   const {from,to,channel}=salesPeriod(db,url);
   const scope=channelWhere(channel),names=selectedChannels(channel);
-  const latest=new Map(db.prepare(`SELECT channel,MAX(day) AS day FROM sales_day_channel WHERE 1=1 ${scope.sql} GROUP BY channel`)
-    .all(...scope.args).map(row=>[row.channel,row.day]));
+  const recent=moveDay(to,-89),start=from<recent?from:recent;
+  // In the selected range, a recorded zero still counts as data. Outside it,
+  // zero-only rows do not make a channel that stopped selling look active.
+  const latest=new Map(db.prepare(`SELECT channel,MAX(day) AS day FROM sales_day_channel
+    WHERE day BETWEEN ? AND ? ${scope.sql} GROUP BY channel
+    HAVING MAX(day>=? OR sales<>0 OR orders<>0 OR units<>0)=1`)
+    .all(start,to,...scope.args,from).map(row=>[row.channel,row.day]));
   if(includesChannel(channel,EVE_CHANNEL)){
-    const day=db.prepare("SELECT MAX(json_extract(metadata,'$.reportTo')) AS day FROM source_orders WHERE source='eve'").get().day;
+    const {day}=db.prepare(`SELECT MAX(MIN(json_extract(metadata,'$.reportTo'),?)) AS day
+      FROM source_orders WHERE source='eve'
+      AND json_extract(metadata,'$.reportFrom')<=? AND json_extract(metadata,'$.reportTo')>=?`).get(to,to,start);
     if(day&&day>(latest.get(EVE_CHANNEL)??'')) latest.set(EVE_CHANNEL,day);
   }
-  const freshness=names.filter(name=>channel!=='all'||latest.has(name)).map(name=>({channel:name,day:latest.get(name)??null}));
+  const freshness=names.filter(name=>latest.has(name)).map(name=>{
+    const day=latest.get(name);
+    return {channel:name,day,daysBehind:lengthOf(day,to)-1};
+  });
   const campaigns=db.prepare(`SELECT id,name,channel,start_day AS "from",end_day AS "to" FROM campaigns
     WHERE archived_at IS NULL AND start_day<=? AND end_day>=? ${scope.sql} ORDER BY start_day,end_day,name,id`)
     .all(to,from,...scope.args);

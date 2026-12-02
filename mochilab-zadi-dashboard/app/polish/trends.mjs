@@ -185,9 +185,6 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
           chart.append(svg('line',{x1:cx-4,x2:cx+4,y1:cy,y2:cy,stroke:line.ink,class:'trend-line'}));
         }
       }
-      if(line===total) rows.forEach((row,i)=>{
-        if(row[key]>ceiling) chart.append(svg('line',{x1:x(i)-7,x2:x(i)+7,y1:9,y2:2,stroke:line.ink,class:'trend-cap'}));
-      });
     }
     const step=Math.max(1,Math.ceil((rows.length-1)/4));
     dates.replaceChildren(...rows.flatMap((row,i)=>{
