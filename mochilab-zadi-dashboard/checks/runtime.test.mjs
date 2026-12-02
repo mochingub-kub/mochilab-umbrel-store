@@ -102,6 +102,9 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   }
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
   assert.equal((await call('/api/campaigns')).status,403);
+  assert.equal((await call('/api/product-detail?sku=ITEM-01')).status,403);
+  assert.equal((await call('/api/overview-context')).status,403);
+  assert.equal((await call('/api/overview-context',owner)).headers.get('cache-control'),'private, no-store');
 
   for (const path of ['/', '/insights/products', '/insights/channels', '/growth/analytics', '/manage/data',
     '/insights/orders', '/manage/settings', '/compare', '/growth/campaigns',
@@ -366,6 +369,14 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal(second.status,201);
   const list=await (await call('?month=2026-11&channel=Shopee')).json();
   assert.equal(list.items.length,2);
+  const context=async channel=>{
+    const response=await fetch(local+'/api/overview-context?from=2026-11-01&to=2026-11-30&channel='+channel);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await context('Shopee')).campaigns.length,2);
+  assert.deepEqual((await context('Facebook')).freshness,[{channel:'Facebook',day:null}]);
+  assert.equal((await context('TikTok')).campaigns.length,0);
   assert.equal((await call('','POST',{...sample,channel:'Facebook',name:'แคมเปญ Facebook'})).status,201);
   const combined=await (await call('?month=2026-11&channel=TikTok,Shopee')).json();
   assert.equal(combined.channel,'Shopee,TikTok');
@@ -381,6 +392,7 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal((await changed.json()).revision,2);
   assert.equal((await call('/'+id,'PUT',{...sample,revision})).status,409);
   assert.equal((await call('/'+id+'/archive','POST',{revision:2})).status,200);
+  assert.ok(!(await context('Shopee')).campaigns.some(row=>row.id===id));
   assert.equal((await (await call('?month=2026-11&channel=Shopee')).json()).items.length,1);
 });
 
@@ -405,9 +417,9 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   await wait(app.server);
   t.after(async()=>{await app.close();rmSync(dir,{force:true,recursive:true});});
   const query=new URLSearchParams({from:'2026-11-02',to:'2026-11-02'});
-  const get=(path,channel)=>fetch(origin(app.server)+'/api/'+path+'?'+new URLSearchParams({...Object.fromEntries(query),channel}));
-  async function report(path,scope) {
-    const response=await get(path,scope);
+  const get=(path,channel,extra={})=>fetch(origin(app.server)+'/api/'+path+'?'+new URLSearchParams({...Object.fromEntries(query),channel,...extra}));
+  async function report(path,scope,extra) {
+    const response=await get(path,scope,extra);
     assert.equal(response.status,200,path);
     return response.json();
   }
@@ -431,6 +443,11 @@ test('two- and three-channel scopes add sales, orders and units across report ro
       assert.equal((await get(path,'Shopee,unknown')).status,400);
     }
   }
+  const productResponse=await get('product-detail','Shopee,TikTok');
+  assert.equal(productResponse.status,400);
+  const product=await report('product-detail','Shopee,TikTok',{sku:'ITEM-01'});
+  assert.equal(product.daily[0].salesCents,3500);
+  assert.deepEqual(product.channels.map(row=>row.channel),['TikTok','Shopee']);
   const XLSX=await load('node_modules/xlsx/xlsx.mjs');
   for(const file of ['orders','sales']){
     const response=await get('exports/'+file+'.xlsx','Shopee,TikTok');
@@ -448,4 +465,17 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,Facebook'),await report('overview','all'));
   const legacy=await fetch(origin(app.server)+'/orders?channel=Shopee%2CTikTok',{redirect:'manual'});
   assert.equal(legacy.headers.get('location'),'/insights/orders?channel=Shopee%2CTikTok');
+});
+
+test('comparison presets align Bangkok month-to-date and clamp last-year leap days',async()=>{
+  const {monthPair,yearPair}=await load('polish/compare-presets.mjs');
+  assert.deepEqual(monthPair('2026-03-31'),{
+    a:{from:'2026-02-01',to:'2026-02-28'},b:{from:'2026-03-01',to:'2026-03-31'}
+  });
+  assert.deepEqual(monthPair('2026-01-04'),{
+    a:{from:'2025-12-01',to:'2025-12-04'},b:{from:'2026-01-01',to:'2026-01-04'}
+  });
+  assert.deepEqual(yearPair({from:'2024-02-29',to:'2024-03-05'}),{
+    a:{from:'2023-02-28',to:'2023-03-05'},b:{from:'2024-02-29',to:'2024-03-05'}
+  });
 });

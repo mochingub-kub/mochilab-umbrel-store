@@ -1,3 +1,4 @@
+import {productLink} from '../polish/drilldown.mjs';
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';
@@ -60,7 +61,7 @@ function productView(data,limit,settingsAvailable) {
     visible.map(p=>[[p.product||p.sku,p.sku],...(hasCategories?[categoryLabel(p.category)+(p.mixedCategory?' · ชุดผสม':'')]:[]),
       productTypes[p.type]??p.type??'—',number(p.units),number(p.previousUnits),p.salesCents,
       p.previousSalesCents,change(p.salesCents,p.previousSalesCents)]),'ยอดขายรายสินค้า',{limit,formatLastCell:deltaMarkup,
-      formatFirstCell:([name,sku])=>`<span class="product-name" title="${h(name)}">${h(name)}</span><small class="channel-source-note">${h(sku)}</small>`,
+      formatFirstCell:([name,sku])=>`<a class="product-name drill-link" href="${h(productLink(data.period,sku))}" title="${h(name)}">${h(name)}</a><small class="channel-source-note">${h(sku)}</small>`,
       moneyColumns:hasCategories?[5,6]:[4,5]});
   const groups=categoryRollups.filter(row=>row.salesCents!==0);
   const max=Math.max(1,...groups.map(row=>Math.abs(row.salesCents)));

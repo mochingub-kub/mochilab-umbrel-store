@@ -39,7 +39,7 @@ export function linearPath(points){
   return points.map(([x,y],index)=>(index===0?'M':'L')+x+' '+y).join(' ');
 }
 
-export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',relativeDays=false}={}){
+export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',relativeDays=false,onDay,campaigns=[],campaignLink}={}){
   if(!root||!rows.length) return;
   const area=root.querySelector('.trend-body');
   const toggles=element('div','trend-toggle');
@@ -53,7 +53,8 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   const frame=element('div','trend-frame');
   const plot=element('div','trend-plot');
   plot.tabIndex=0;
-  plot.setAttribute('aria-label','สำรวจกราฟด้วยลูกศรซ้ายและขวา');
+  plot.setAttribute('aria-label',onDay?'สำรวจกราฟด้วยลูกศรซ้ายและขวา กด Enter เพื่อดูออเดอร์':'สำรวจกราฟด้วยลูกศรซ้ายและขวา');
+  if(onDay) plot.dataset.drilldown='';
   const dates=element('div','trend-dates');
   const axis=element('div','trend-axis');
   axis.setAttribute('aria-hidden','true');
@@ -69,7 +70,17 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   const empty=element('p','trend-note','ไม่มีข้อมูลออเดอร์สำหรับ EVE AND BOY');
   plot.append(chart,guide);
   frame.append(axis,plot,dates,hit,announcement);
-  area.replaceChildren(toggles,legend,frame,cap,empty);
+  const campaignList=element('div','trend-campaigns');
+  if(campaigns.length){
+    campaignList.append(element('strong','','แคมเปญ'));
+    for(const campaign of campaigns){
+      const link=element('a','trend-campaign-link',campaign.name);
+      link.href=campaignLink(campaign);
+      link.title=channelName(campaign.channel)+' · '+dateLabel(campaign.from,false)+' – '+dateLabel(campaign.to,false);
+      campaignList.append(link);
+    }
+  }else campaignList.hidden=true;
+  area.replaceChildren(toggles,legend,frame,cap,empty,campaignList);
 
   const names=[...new Set(rows.flatMap(row=>Object.entries(row.byChannel??{})
     .filter(([,value])=>value.salesCents||value.orders).map(([name])=>name)))];
@@ -123,6 +134,18 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
       [...new Set([floor,...domain.ticks.filter(value=>value<ceiling-(ceiling-floor)*0.11),ceiling])];
     chart.replaceChildren();
     axis.replaceChildren();
+    const halfDay=rows.length>1?500/(rows.length-1):500;
+    for(const campaign of campaigns){
+      const first=rows.findIndex(row=>row.date>=campaign.from&&row.date<=campaign.to);
+      if(first<0) continue;
+      const last=rows.findLastIndex(row=>row.date>=campaign.from&&row.date<=campaign.to);
+      const left=Math.max(0,x(first)-halfDay),right=Math.min(1000,x(last)+halfDay);
+      const band=svg('rect',{x:left,y:0,width:right-left,height:200,class:'trend-campaign-band','data-campaign-band':''});
+      const title=svg('title');
+      title.textContent=campaign.name;
+      band.append(title);
+      chart.append(band);
+    }
     for(const tick of ticks){
       const height=y(tick);
       chart.append(svg('line',{x1:0,x2:1000,y1:height,y2:height,class:'trend-gridline'}));
@@ -225,15 +248,21 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     const rect=plot.getBoundingClientRect();
     select(Math.round((event.clientX-rect.left)/rect.width*(rows.length-1)));
   });
+  function drill(){
+    const destination=onDay?.(rows[selected]);
+    if(destination) location.assign(destination);
+  }
   plot.addEventListener('click',event=>{
     if(!event.detail) return;
     const rect=plot.getBoundingClientRect();
     select(Math.round((event.clientX-rect.left)/rect.width*(rows.length-1)));
+    drill();
   });
   plot.addEventListener('pointerleave',event=>{if(event.pointerType!=='touch') conceal();});
   plot.addEventListener('blur',conceal);
   plot.addEventListener('keydown',event=>{
     if(event.key==='Escape'){conceal();return;}
+    if(event.key==='Enter'&&onDay){event.preventDefault();drill();return;}
     const index={ArrowLeft:selected-1,ArrowRight:selected+1,Home:0,End:rows.length-1}[event.key];
     if(index===undefined) return;
     event.preventDefault();
@@ -242,7 +271,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   metric(key);
 }
 
-export function drawContribution(root,rows){
+export function drawContribution(root,rows,channelHref){
   if(!root) return;
   const active=rows.filter(row=>row.salesCents!==0).toSorted((a,b)=>b.salesCents-a.salesCents);
   if(!active.length){
@@ -255,10 +284,11 @@ export function drawContribution(root,rows){
   const wheel=element('div','contribution-wheel');
   wheel.setAttribute('aria-hidden','true');
   let start=0;
-  const stops=[];
+  const stops=[],segments=[];
   for(const row of active){
     const share=total?row.salesCents/total:null;
-    const name=element('span','contribution-name',channelName(row.channel));
+    const name=element(channelHref?'a':'span','contribution-name',channelName(row.channel));
+    if(channelHref){name.href=channelHref(row.channel);name.classList.add('drill-link');}
     if(row.channel===estimate) name.append(element('small','channel-source-note','ประมาณการ'));
     const entry=element('li','');
     entry.append(swatch(color(row.channel)),name,element('strong','',money(row.salesCents)),
@@ -267,6 +297,7 @@ export function drawContribution(root,rows){
     if(!signed){
       const end=start+share*100;
       stops.push(`${color(row.channel)} ${start}% ${end}%`);
+      segments.push({end,channel:row.channel});
       start=end;
     }
   }
@@ -274,6 +305,18 @@ export function drawContribution(root,rows){
     root.replaceChildren(list,element('p','trend-note','แสดงสัดส่วนยอดสุทธิเป็นตัวเลขเมื่อมีช่องทางติดลบ'));
   }else{
     wheel.style.background='conic-gradient('+stops.join(',')+')';
+    if(channelHref){
+      wheel.dataset.drilldown='';
+      wheel.addEventListener('click',event=>{
+        const box=wheel.getBoundingClientRect(),radius=box.width/2;
+        const dx=event.clientX-box.left-radius,dy=event.clientY-box.top-radius;
+        const offset=Math.hypot(dx,dy);
+        if(offset>radius||offset<radius*.52) return;
+        const position=(Math.atan2(dx,-dy)*50/Math.PI+100)%100;
+        const selected=segments.find(segment=>position<segment.end)??segments.at(-1);
+        if(selected) location.assign(channelHref(selected.channel));
+      });
+    }
     root.replaceChildren(wheel,list);
   }
 }

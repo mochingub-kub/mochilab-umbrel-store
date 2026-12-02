@@ -1,5 +1,5 @@
 const cacheable = new Set(['/api/overview','/api/products','/api/channels','/api/marketing',
-  '/api/orders','/api/settings','/api/uploads','/api/marketing-imports']);
+  '/api/orders','/api/product-detail','/api/overview-context','/api/settings','/api/uploads','/api/marketing-imports']);
 const entries = new Map();
 const lifetime=60000;
 let generation=0,checkingUploads=false;
