@@ -13,6 +13,10 @@
 !phase4b/*.*
 !polish/
 !polish/*.*
+!icons/
+!icons/*.png
+!icons/*.svg
+!icons/.gitkeep
 !review-20261112/
 !review-20261112/test-source/
 !review-20261112/test-source/lib/

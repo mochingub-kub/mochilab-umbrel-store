@@ -86,7 +86,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
         try {
           const chunks = [];
           for await (const chunk of response) chunks.push(chunk);
-          resolve(new Response(Buffer.concat(chunks), {status: response.statusCode}));
+          resolve(new Response(Buffer.concat(chunks), {status: response.statusCode,headers:response.headers}));
         } catch (error) { reject(error); }
       }).on('error', reject);
     });
@@ -109,6 +109,25 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
   }
+  const html=await call('/',owner);
+  assert.equal(html.headers.get('cache-control'),'private, no-store');
+  const document=await html.text();
+  assert.equal((document.match(/<template data-zadi-page=/g)??[]).length,7);
+  const css=document.match(/data-page-style href="([^"]+)"/)[1];
+  const router=document.match(/src="([^"]+\/router\.mjs)"/)[1];
+  const manifest=document.match(/href="([^"]+\/site\.webmanifest)"/)[1];
+  for(const url of [css,router,manifest]){
+    assert.match(url,/^\/assets\/[a-f0-9]{16}\//);
+    assert.equal((await call(url)).status,403);
+    const asset=await call(url,owner);
+    assert.equal(asset.headers.get('cache-control'),'private, max-age=31536000, immutable');
+    assert.equal(asset.headers.get('cloudflare-cdn-cache-control'),'no-store');
+    await asset.arrayBuffer();
+  }
+  const api=await call('/api/overview',owner);
+  assert.equal(api.headers.get('cache-control'),'private, no-store');
+  assert.equal(api.headers.get('cdn-cache-control'),'no-store');
+  await api.arrayBuffer();
   if (process.env.ZADI_TEST_SNAPSHOT) {
     const response = await call('/api/overview?from=2026-11-01&to=2026-11-29', owner);
     assert.deepEqual((await response.json()).kpis.current,

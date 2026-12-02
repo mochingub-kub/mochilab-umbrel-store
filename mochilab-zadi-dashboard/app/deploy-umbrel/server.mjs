@@ -1,7 +1,8 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {sharedPage,sharedFiles} from '../polish/shell.mjs';
+import {sharedFiles} from '../polish/shell.mjs';
+import {buildPageAssets} from '../polish/page-assets.mjs';
 import {Store} from '../phase1/store.mjs';
 import {overview,lengthOf,rangeSummary} from '../phase1/report.mjs';
 import {connectUploads} from '../phase3/http.mjs';
@@ -46,6 +47,7 @@ export function startProductionServer(env=process.env) {
   const analyticsRoute=connectAnalytics(store,localFiles,marketing);
   const operationsRoute=connectOperations(store,localFiles);
   for(const [path,file] of sharedFiles) localFiles.set(path,file);
+  const {documents,versioned}=buildPageAssets(localFiles);
 
   const latestDay=db.prepare('SELECT MAX(day) AS day FROM sales_day_channel');
   const stopBackup=env.ZADI_BACKUP_DIR
@@ -53,6 +55,8 @@ export function startProductionServer(env=process.env) {
     :()=>{};
 
   const server=createServer(async(req,res)=>{
+    res.setHeader('CDN-Cache-Control','no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control','no-store');
     try {
       if(!await authorized(req)) return json(res,403,{error:'Owner authorization required'});
       const proto=req.headers['x-forwarded-proto']==='https'||(authConfig.mode==='access'&&!authConfig.testJwksUrl)?'https':'http';
@@ -65,12 +69,16 @@ export function startProductionServer(env=process.env) {
       if(/^\/api\/(?:products$|channels$|marketing$|marketing-imports(?:$|\/))/.test(url.pathname)) return analyticsRoute(req,res,url,json);
       if(req.method!=='GET') return json(res,405,{error:'GET required'});
 
+      if(versioned.has(url.pathname)) {
+        const [type,content]=versioned.get(url.pathname);
+        return reply(res,200,type,content,{'Cache-Control':'private, max-age=31536000, immutable'});
+      }
+      if(documents.has(url.pathname)) return reply(res,200,'text/html',documents.get(url.pathname),{
+        'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; frame-ancestors 'none'"
+      });
       if(localFiles.has(url.pathname)) {
         const [type,content]=localFiles.get(url.pathname);
-        const body=type==='text/html'&&!url.pathname.startsWith('/prototype/')?sharedPage(content.toString(),url.pathname,localFiles):content;
-        return reply(res,200,type,body,{
-          'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; img-src data:; frame-ancestors 'none'"
-        });
+        return reply(res,200,type,content);
       }
 
       if(rehearsal&&url.pathname==='/api/rehearsal/sales') {

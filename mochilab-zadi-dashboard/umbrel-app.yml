@@ -1,9 +1,10 @@
 manifestVersion: 1.1
 id: mochilab-zadi-dashboard
 name: ZADI & JO Dashboard
+icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.1.1"
+version: "0.1.2"
 port: 18083
 storage:
   dataRoot: data
@@ -27,6 +28,8 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
+  สลับแท็บได้โดยไม่โหลดหน้าใหม่ เก็บตัวกรองและเตรียมรายงานล่วงหน้า
+  เพิ่มไอคอนแอปใน Umbrel เบราว์เซอร์ และหน้าจอหลักของโทรศัพท์
   หน้าการตลาด เทียบเดือนปฏิทินและแสดงจำนวนวันที่มีข้อมูลของเดือนก่อน
   แสดงยอดทั้งสองช่วงและงดเปอร์เซ็นต์เมื่อข้อมูลไม่ครบ
   ระบุ CTR ตามไฟล์ Shopee พร้อมคำอธิบายสำหรับ LIVE
