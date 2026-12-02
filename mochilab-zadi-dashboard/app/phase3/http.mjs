@@ -74,14 +74,14 @@ export function uploadsRoute(uploads,{advance,marketing}={}) {
   };
 }
 
-export async function readUploadBody(req) {
-  const oversized=()=>new UploadError('ไฟล์ใหญ่เกิน 8 MB กรุณาแยกช่วงวันที่',413);
-  if (Number(req.headers['content-length'])>limit) throw oversized();
+export async function readUploadBody(req,{maximum=limit,message='ไฟล์ใหญ่เกิน 8 MB กรุณาแยกช่วงวันที่'}={}) {
+  const oversized=()=>new UploadError(message,413);
+  if (Number(req.headers['content-length'])>maximum) throw oversized();
   const chunks=[];
   let size=0;
   for await (const chunk of req.iterator({destroyOnReturn:false})) {
     size+=chunk.length;
-    if (size>limit) throw oversized();
+    if (size>maximum) throw oversized();
     chunks.push(chunk);
   }
   return Buffer.concat(chunks,size);
