@@ -62,7 +62,7 @@ export function buildPageAssets(files) {
     .map(path=>({src:'.'+path,sizes:path.includes('192')?'192x192':'512x512',type:'image/png'}));
   assets.set('/site.webmanifest',['application/manifest+json',JSON.stringify({
     id:'/',name:'ZADI & JO Dashboard',short_name:'ZADI & JO',start_url:'/',scope:'/',
-    display:'standalone',background_color:'#f5f4f2',theme_color:'#f5f4f2',icons
+    display:'standalone',background_color:'#f6f6f7',theme_color:'#f6f6f7',icons
   })]);
 
   const hash=createHash('sha256');

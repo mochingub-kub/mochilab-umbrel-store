@@ -1,9 +1,8 @@
 import {campaignLink,channelLink,ordersLink,productLink} from '../polish/drilldown.mjs';
 import {routes} from '../polish/routes.mjs';
 import {request} from './polish/api-client.mjs';
-import {categoryLabel} from '../polish/categories.mjs';
 import {change as delta,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
-import {money,moneyColumn} from '../polish/money.mjs';
+import {money} from '../polish/money.mjs';
 import {drawTrend,drawContribution} from '../polish/trends.mjs';
 
 export function mount(main,signal) {
@@ -19,8 +18,10 @@ export function mount(main,signal) {
   };
   const channelLabel = name=>name==='TikTok'?'TikTok Shop':name;
 
+  const arrowPercent = new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
   function deltaNode(change) {
-    return make('span',changeLabel(change),changeClass(change));
+    if(change===null||change===undefined||change===0) return make('span',changeLabel(change),changeClass(change));
+    return make('span',(change>0?'↑ ':'↓ ')+arrowPercent.format(Math.abs(change)),changeClass(change));
   }
 
   function render(data,context) {
@@ -93,26 +94,30 @@ export function mount(main,signal) {
       item.append(row);
       return item;
     }));
-    const tbody=main.querySelector('.products tbody');
-    const productMoney=moneyColumn(data.topProducts.map(item=>item.salesCents));
-    tbody.replaceChildren(...data.topProducts.map(item=>{
-      const row=make('tr');
-      const name=make('td');
+    const query=new URLSearchParams(data.period).toString();
+    for(const link of main.querySelectorAll('[data-more]')){
+      link.href=(link.dataset.more==='compare'?routes.compare:routes[link.dataset.more])+'?'+query;
+    }
+    const bars=main.querySelector('.top-bars');
+    const peak=Math.max(1,...data.topProducts.flatMap(item=>[item.salesCents,item.previousSalesCents??0]));
+    bars.replaceChildren(...data.topProducts.map(item=>{
+      const row=make('li');
+      const head=make('div',undefined,'top-bar-head');
       const product=make('a',item.product||item.sku,'item-name drill-link');
       product.href=productLink(data.period,item.sku);
-      name.append(product);
-      if(item.category) name.append(make('span',categoryLabel(item.category)+(item.mixedCategory?' · ชุดผสม':''),'product-category'));
-      const change=make('td');
-      change.append(deltaNode(delta(item.salesCents,item.previousSalesCents)));
-      row.append(name,make('td',integer.format(item.units)),make('td',productMoney(item.salesCents)),change);
+      product.title=item.product||item.sku;
+      const figures=make('span',undefined,'top-bar-figures');
+      figures.append(make('strong',money(item.salesCents)),make('small',integer.format(item.units)+' ชิ้น'),
+        deltaNode(delta(item.salesCents,item.previousSalesCents)));
+      head.append(product,figures);
+      const now=make('span',undefined,'top-bar now'),before=make('span',undefined,'top-bar before');
+      now.style.setProperty('--size',Math.max(0,item.salesCents)/peak*100+'%');
+      before.style.setProperty('--size',Math.max(0,item.previousSalesCents??0)/peak*100+'%');
+      now.setAttribute('aria-hidden','true');before.setAttribute('aria-hidden','true');
+      row.append(head,now,before);
       return row;
     }));
-    if (!data.topProducts.length) {
-      const row=make('tr'), empty=make('td','ไม่มีสินค้าในช่วงนี้');
-      empty.colSpan=4;
-      row.append(empty);
-      tbody.append(row);
-    }
+    if (!data.topProducts.length) bars.replaceChildren(make('li','ไม่มีสินค้าในช่วงนี้','empty'));
 
   }
 

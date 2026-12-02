@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f5f4f2">
+<meta name="theme-color" content="#f6f6f7">
 <title>ZADI &amp; JO · คำสั่งซื้อ</title>
 <!-- Embedded fonts, SIL Open Font License 1.1
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
@@ -241,25 +241,25 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 }
   :root {
     color-scheme: light;
-    --page: #f5f4f2;
+    --page: #f6f6f7;
     --paper: #fff;
-    --ink: #29252a;
-    --secondary: #4a444a;
-    --muted: #635c63;
-    --line: #e5e1dd;
-    --soft: #f1eeeb;
-    --brand: #403275;
-    --brand-tint: #8b76cb;
-    --dot-low: #9d89ce;
-    --dot-mid: #9079cd;
-    --dot-high: #7e66c0;
-    --dot-peak: #6b50af;
-    --brand-track: #eeebf6;
-    --previous: #827b82;
+    --ink: #18181b;
+    --secondary: #52525b;
+    --muted: #71717a;
+    --line: #e4e4e7;
+    --soft: #f4f4f5;
+    --brand: #18181b;
+    --brand-tint: #a1a1aa;
+    --dot-low: #fdba74;
+    --dot-mid: #fb923c;
+    --dot-high: #f97316;
+    --dot-peak: #ea580c;
+    --brand-track: #f4f4f5;
+    --previous: #a1a1aa;
     --warm-issue: #b67950;
     --warm-issue-soft: #ceaa86;
-    --up: #1d6949;
-    --down: #a33347;
+    --up: #15803d;
+    --down: #dc2626;
     --radius: 12px;
     --inset: 16px;
     --gap: 16px;
@@ -403,7 +403,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
   }
   .tip-current { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .tip-current strong, .tip-prior span { text-align: end; }
-  .tip-prior { display: flex; justify-content: space-between; gap: 8px; color: #f1edf8; }
+  .tip-prior { display: flex; justify-content: space-between; gap: 8px; color: #f4f4f5; }
   .attention { display: flex; flex-direction: column; }
   .attention-list { display: flex; flex-direction: column; flex: 1; margin-top: 8px; padding: 0; list-style: none; }
   .attention-list li {
@@ -441,8 +441,8 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
   }
   .thumb.cushion { --case: #f3eae0; --shade: #c8a687; }
   .thumb.rose { --case: #f4e5e7; --shade: #b97580; }
-  .thumb.lavender { --case: #eeebf4; --shade: #aea0c7; }
-  .thumb.pearl { --case: #f3efea; --shade: #e3d9cc; }
+  .thumb.lavender { --case: #f4f4f5; --shade: #d4d4d8; }
+  .thumb.pearl { --case: #f4f4f5; --shade: #e4e4e7; }
   .thumb.mint { --case: #eaf0eb; --shade: #a5b9ab; }
   .channel-panel { display: flex; flex-direction: column; }
   .channels { display: grid; flex: 1; grid-auto-rows: minmax(40px,max-content); align-content: start; list-style: none; padding: 0; margin-top: 8px; }
@@ -536,7 +536,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
     .attention { grid-row: 2; }
   }
   .dot-stack.single { bottom: max(0px, calc(var(--tip) - var(--dot) / 2)); height: var(--dot); }
-  .thumb { --case: #f4f1ee; --shade: #dfd8d1; }
+  .thumb { --case: #f4f4f5; --shade: #e4e4e7; }
   #load-status { margin: 0; font-size: 12px; color: var(--muted); }
   #load-status:empty { display: none; }
   [hidden] { display: none !important; }
@@ -558,7 +558,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 .data-layout small,.meta { color: var(--muted); font-size: 12px; }
 .meta { margin: 4px 0 0; }
 .drop-target { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 154px; text-align: center;
-  border: 1px dashed #9c8eb7; margin-top: 12px; background: #f8f6fb; border-radius: 8px; padding: 12px; }
+  border: 1px dashed #a1a1aa; margin-top: 12px; background: #fafafa; border-radius: 8px; padding: 12px; }
 .drop-target.over { background: var(--brand-track); border-color: var(--brand); }
 .upload-button,#confirm-jobs { color: var(--paper); background: var(--brand); border: 1px solid var(--brand);
   padding: 6px 14px; min-height: 36px; border-radius: 8px; font: inherit; cursor: pointer; }
@@ -585,10 +585,10 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 .plain { font: inherit; background: none; color: var(--brand); border: 0; padding: 4px 0; cursor: pointer; }
 .job-link { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
 .job-mark { flex: none; align-self: start; display: inline-block; min-width: fit-content; border-radius: 999px; padding: 3px 8px;
-  background: #eee9f5; color: #47356e; font-size: 12px; font-weight: 500; }
+  background: #f4f4f5; color: #18181b; font-size: 12px; font-weight: 500; }
 .job-mark.complete,.job-mark.ready { background: #e8f3ec; color: #216241; }
 .job-mark.invalid,.job-mark.failed { background: #f8e9ea; color: #8b2635; }
-.job-mark.cancelled,.job-mark.duplicate { color: #514a55; background: #eeebef; }
+.job-mark.cancelled,.job-mark.duplicate { color: #52525b; background: #f4f4f5; }
 .failure { color: #8b2635; background: #fbf1f2; border-radius: 6px; padding: 8px; margin: 8px 0 0; }
 .history-list { list-style: none; margin: 12px 0 0; padding: 0; }
 .history-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px;

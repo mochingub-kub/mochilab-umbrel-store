@@ -1,13 +1,14 @@
 import {trendScale} from './trend-scale.mjs';
 import {money} from './money.mjs';
 
-const channelColors={Shopee:'#b44829',TikTok:'#007474',Facebook:'#385f9e','EVE AND BOY':'#875d24',Other:'#726776'};
+const channelColors={Shopee:'#f97316',TikTok:'#0d9488',Facebook:'#2563eb','EVE AND BOY':'#db2777',Lazada:'#7c3aed',Thaimart:'#ca8a04',Other:'#71717a'};
 const channelName=name=>name==='TikTok'?'TikTok Shop':name;
 const estimate='EVE AND BOY';
 const color=name=>channelColors[name]??'var(--brand)';
 const integer=new Intl.NumberFormat('th-TH');
 const compact=new Intl.NumberFormat('th-TH',{notation:'compact',maximumFractionDigits:1});
 const percentage=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
+const tipPercent=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:0});
 const day=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
 const fullDay=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeZone:'UTC'});
 const month=new Intl.DateTimeFormat('th-TH',{month:'short',year:'2-digit',timeZone:'UTC'});
@@ -85,7 +86,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   const names=[...new Set(rows.flatMap(row=>Object.entries(row.byChannel??{})
     .filter(([,value])=>value.salesCents||value.orders).map(([name])=>name)))];
   const total={label:relativeDays?'ช่วง B':'รวม',ink:'var(--brand)',read:(row,key)=>row[key]};
-  const prior={label:relativeDays?'ช่วง A':'ช่วงก่อน',ink:'var(--secondary)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
+  const prior={label:relativeDays?'ช่วง A':'ช่วงก่อน',ink:'var(--previous-line,#c4c4c8)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
   const channels=names.map(name=>({name,label:channelName(name)+(name===estimate?' (ประมาณการ)':''),
     ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??0}));
   const series=[total,...channels,...(compare?[prior]:[])];
@@ -101,7 +102,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     legend.replaceChildren();
     for(const line of series.filter(line=>key!=='orders'||line.name!==estimate)){
       const button=control(line.label);
-      button.prepend(swatch(line.ink,line.prior));
+      button.prepend(swatch(line.ink));
       button.setAttribute('aria-pressed',String(!hidden.has(line)));
       button.addEventListener('click',()=>{
         const active=series.filter(item=>key!=='orders'||item.name!==estimate).filter(item=>!hidden.has(item));
@@ -174,7 +175,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
           chart.append(fill);
         }
         const stroke=svg('path',{d:path,class:'trend-line',stroke:line.ink});
-        if(line.prior) stroke.setAttribute('stroke-dasharray','5 4');
+        if(line.prior) stroke.classList.add('trend-line-prior');
         chart.append(stroke);
         if(points.length===1){
           const [cx,cy]=points[0];
@@ -203,10 +204,17 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
       const item=element('div','trend-tip-row');
       const actualDate=line.prior?row.previousDate:row.date;
       const label=line.label+(relativeDays&&actualDate?' · '+fullDay.format(new Date(actualDate+'T00:00:00Z')):'');
-      item.append(swatch(line.ink,line.prior),element('span','',label),element('strong','number',format(line.read(row,key))));
+      item.append(swatch(line.ink),element('span','',label),element('strong','number',format(line.read(row,key))));
       return item;
     });
-    hit.replaceChildren(element('strong','trend-tip-date',title),...lines);
+    const head=element('div','trend-tip-head');
+    head.append(element('strong','trend-tip-date',title));
+    const nowValue=total.read(row,key),priorValue=compare?prior.read(row,key):null;
+    if(compare&&Number.isFinite(nowValue)&&Number.isFinite(priorValue)&&priorValue!==0){
+      const ratio=(nowValue-priorValue)/priorValue;
+      head.append(element('span',ratio>=0?'trend-tip-change':'trend-tip-change down',(ratio>=0?'↑ ':'↓ ')+tipPercent.format(Math.abs(ratio))));
+    }
+    hit.replaceChildren(head,...lines);
     if(key==='salesCents'&&channel===estimate&&compare) hit.append(element('small','','ยอดขายเป็นประมาณการ'));
     hit.hidden=false;
     const bounds=plot.getBoundingClientRect();
