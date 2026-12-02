@@ -498,4 +498,11 @@ test('freshness respects the selected range, recent selling history and its end 
     {channel:'Facebook',day:'2026-09-02',daysBehind:89},
     {channel:'Other',day:'2026-11-10',daysBehind:20}
   ]);
+
+  const batch=store.db.prepare("INSERT INTO import_batches(sha256,source,filename) VALUES('eve-coverage','eve','fixture.xlsx')").run().lastInsertRowid;
+  store.db.prepare(`INSERT INTO source_orders(source,channel,order_id,day,batch,metadata)
+    VALUES('eve','EVE AND BOY','FIXTURE','2026-11-28',?,?)`)
+    .run(batch,JSON.stringify({reportFrom:'2026-11-28',reportTo:'2026-12-02'}));
+  const eve=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30&channel=EVE+AND+BOY'));
+  assert.deepEqual(eve.freshness,[{channel:'EVE AND BOY',day:'2026-11-30',daysBehind:0}]);
 });
