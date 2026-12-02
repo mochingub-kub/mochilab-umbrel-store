@@ -1,5 +1,6 @@
 import {allRows,firstRow,readSync} from './read-query.mjs';
 import { EVE_CHANNEL,EVE_NOTE } from './eve.mjs';
+import {channelWhere,includesChannel} from './channel-scope.mjs';
 import { catalogReads } from './catalog-view.mjs';
 const basketLabels = ['ต่ำกว่า ฿350','฿350–699','฿700–999','฿1,000 ขึ้นไป'];
 const previousDay = (date, offset) => {
@@ -15,16 +16,17 @@ const sum = (rows,key)=>rows.reduce((total,row)=>total+row[key],0);
 const ratio = (top,bottom)=>bottom?top/bottom:0;
 const counts = rows=>({salesCents:sum(rows,'sales'),orders:sum(rows,'orders'),units:sum(rows,'units'),
   aovCents:Math.round(ratio(sum(rows.filter(row=>row.channel!==EVE_CHANNEL),'sales'),sum(rows,'orders')))});
-const selectors = (channel)=>channel==='all'?[]:[channel];
 
 function daily(from,to,channel) {
+  const scope=channelWhere(channel);
   return allRows(`SELECT * FROM sales_day_channel WHERE day BETWEEN ? AND ?
-    ${channel==='all'?'':'AND channel=?'}`,from,to,...selectors(channel));
+    ${scope.sql}`,from,to,...scope.args);
 }
 
 function products(from,to,channel) {
+  const scope=channelWhere(channel);
   return allRows(`SELECT day,channel,sku,product,sales,orders,units FROM sales_day_channel_sku
-    WHERE day BETWEEN ? AND ? ${channel==='all'?'':'AND channel=?'} ORDER BY day,channel,sku`,from,to,...selectors(channel));
+    WHERE day BETWEEN ? AND ? ${scope.sql} ORDER BY day,channel,sku`,from,to,...scope.args);
 }
 
 function by(rows,key) {
@@ -55,9 +57,10 @@ export function rangeSummary(db,from,to,channel) {
 }
 
 export function* rangeReads(from,to,channel) {
+  const scope=channelWhere(channel);
   const rows = yield daily(from,to,channel);
   const values = yield allRows(`SELECT value,SUM(orders) AS orders FROM order_value_day WHERE day BETWEEN ? AND ?
-    ${channel==='all'?'':'AND channel=?'} GROUP BY value ORDER BY value`,from,to,...selectors(channel));
+    ${scope.sql} GROUP BY value ORDER BY value`,from,to,...scope.args);
   const n = sum(values,'orders');
   function valueAt(rank) {
     for (const row of values) {
@@ -91,12 +94,13 @@ export function zeroValueCounts(db,from,to,channel) {
 }
 
 function* zeroValueReads(from,to,channel) {
+  const scope=channelWhere(channel);
   return yield allRows(`SELECT channel,
     SUM(json_extract(payload,'$.orderType')='affiliate_sample') AS samples,
     SUM(COALESCE(json_extract(payload,'$.freeGiftLines'),0)) AS freeGiftLines
     FROM report_facts WHERE kind='order' AND day BETWEEN ? AND ?
-    AND (?='all' OR channel=?) AND json_extract(payload,'$.reported')=1
-    AND json_extract(payload,'$.orderType') IS NOT NULL GROUP BY channel`,from,to,channel,channel);
+    ${scope.sql} AND json_extract(payload,'$.reported')=1
+    AND json_extract(payload,'$.orderType') IS NOT NULL GROUP BY channel`,from,to,...scope.args);
 }
 
 export function comparableSales(db,period,previous,rows) {
@@ -106,11 +110,12 @@ export function comparableSales(db,period,previous,rows) {
 function* comparableReads(period,previous,rows) {
   rows ??= yield daily(previous.from,period.to,period.channel);
   // Order evidence counts even when all orders were cancelled. Stock-only facts do not.
+  const scope=channelWhere(period.channel);
   const evidence=yield allRows(`SELECT DISTINCT channel,day>=? AS current FROM report_facts
-    WHERE kind='order' AND day BETWEEN ? AND ? AND (?='all' OR channel=?)`,period.from,previous.from,period.to,period.channel,period.channel);
+    WHERE kind='order' AND day BETWEEN ? AND ? ${scope.sql}`,period.from,previous.from,period.to,...scope.args);
   const covered=[new Set(),new Set()];
   for(const row of evidence) covered[row.current].add(row.channel);
-  if(period.channel==='all'||period.channel===EVE_CHANNEL){
+  if(includesChannel(period.channel,EVE_CHANNEL)){
     // The All Stores sell-out report explicitly covers its date range, including quiet days.
     const estimate=(to,from)=>firstRow(`SELECT 1 FROM source_orders WHERE source='eve'
       AND json_extract(metadata,'$.reportFrom')<=? AND json_extract(metadata,'$.reportTo')>=? LIMIT 1`,to,from);

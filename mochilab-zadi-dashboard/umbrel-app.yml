@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.2"
+version: "0.3.3"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,6 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  เพิ่มปฏิทินแคมเปญ พร้อมชื่อ ช่องทาง ช่วงวันที่ SKU และหมายเหตุ
-  ดูยอดขายและจำนวนชิ้นก่อน ระหว่าง และหลังแคมเปญ พร้อมช่วงทับซ้อนและวันที่พบข้อมูล
-  มือถือดูรายการแคมเปญได้ ส่วนการเพิ่มและแก้ไขอยู่บนเดสก์ท็อป
+  ปรับเมนูแบบเลื่อนลงให้เข้ากับแดชบอร์ด ใช้เมาส์ คีย์บอร์ด และหน้าจอสัมผัสได้
+  เลือกหลายช่องทางพร้อมกันในรายงานยอดขาย ออเดอร์ เปรียบเทียบ และปฏิทินแคมเปญ
+  ลิงก์บันทึกช่องทางที่เลือกและยังเปิดลิงก์เดิมได้

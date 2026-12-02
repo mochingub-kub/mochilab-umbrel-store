@@ -1,3 +1,4 @@
+import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {drawContribution} from '/polish/trends.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
@@ -24,7 +25,7 @@ export function mount(main,signal) {
     if (notes && root.querySelector('details')) root.querySelector('details').open=true;
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
     if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
-    if (focus==='metric') root.querySelector('#traffic-metric')?.focus();
+    if(focus==='metric') queueMicrotask(()=>focusControl(root.querySelector('#traffic-metric')));
   }
   function urlState() {
     if (!data) return;
@@ -97,7 +98,7 @@ export function mount(main,signal) {
   });
   for (const [key,value] of params) {
     const field=form.elements.namedItem(key);
-    if (field) field.value=value;
+    if(field){field.value=value;syncDropdown(field);}
   }
   return load(params);
 }

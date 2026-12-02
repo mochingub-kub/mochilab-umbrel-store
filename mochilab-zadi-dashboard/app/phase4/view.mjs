@@ -43,7 +43,7 @@ export function controls(page,period={}) {
   return `<form id="detail-filters" class="live-filters" aria-label="ตัวกรองรายงาน">
     <label>ตั้งแต่ <input name="from" type="hidden" data-date-be value="${h(period.from)}" data-required></label>
     <label>ถึง <input name="to" type="hidden" data-date-be value="${h(period.to)}" data-required></label>
-    <label>${market?'แพลตฟอร์ม':'ช่องทาง'} <select name="${market?'platform':'channel'}">${market?
+    <label>${market?'แพลตฟอร์ม':'ช่องทาง'} <select name="${market?'platform':'channel'}"${market?'':' data-multi-channel'}>${market?
       options({TikTok:'TikTok Shop',Shopee:'Shopee'},period.platform):
       options({all:'ทั้งหมด',...Object.fromEntries(ranges.map(c=>[c,channelLabel(c)]))},period.channel)}</select></label>
     <button type="submit">แสดง</button></form>`;

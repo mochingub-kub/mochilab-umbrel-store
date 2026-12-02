@@ -1,3 +1,4 @@
+import {syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {presetRange} from '/polish/controls.mjs';
 import {installRange} from '/polish/range-picker.mjs';
@@ -98,7 +99,6 @@ export function mount(main,signal) {
   const picks=form.querySelector('[data-sku-picks]');
   const search=form.querySelector('[data-sku-search]');
   const selectOptions=channels.map(([key,name])=>`<option value="${esc(key)}">${esc(name)}</option>`).join('');
-  channel.innerHTML='<option value="all">ทุกช่องทาง</option>'+selectOptions;
   form.elements.channel.innerHTML=selectOptions;
   const datePicker=installRange(form,{presets:[],presetRange,today,signal,maximum:366,id:'campaign-dates',
     onApply:period=>datePicker.sync(period)});
@@ -120,6 +120,7 @@ export function mount(main,signal) {
       data=await request('/api/campaigns?'+new URLSearchParams({month,channel:channel.value}));
       if(signal.aborted||id!==sequence) return;
       month=data.month;
+      channel.value=data.channel;
       heading.textContent=monthTitle.format(date(month+'-01'));
       calendar.innerHTML=monthGrid(data);
       list.innerHTML=listView(data.items,data.today);
@@ -160,7 +161,8 @@ export function mount(main,signal) {
     form.reset();
     search.value='';
     form.elements.name.value=item?.name??'';
-    form.elements.channel.value=item?.channel??(channel.value==='all'?'Shopee':channel.value);
+    form.elements.channel.value=item?.channel??(channel.value==='all'?'Shopee':channel.value.split(',')[0]);
+    syncDropdown(form.elements.channel);
     form.elements.from.value=item?.from??(month===today().slice(0,7)?today():month+'-01');
     form.elements.to.value=item?.to??form.elements.from.value;
     form.elements.notes.value=item?.notes??'';
@@ -196,7 +198,9 @@ export function mount(main,signal) {
       if(signal.aborted) return;
       dialog.close();
       month=saved.from.slice(0,7);
-      if(channel.value!=='all') channel.value=saved.channel;
+      if(channel.value!=='all'&&!channel.value.split(',').includes(saved.channel)) {
+        channel.value=channel.value+','+saved.channel;
+      }
       await load();
       await choose(saved.id);
     }catch(error){if(!signal.aborted) editStatus.textContent=error.message;}

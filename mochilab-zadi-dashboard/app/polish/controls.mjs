@@ -1,3 +1,4 @@
+import {channelLabel} from './dropdown.mjs';
 import {installRange} from './range-picker.mjs';
 
 const shortDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
@@ -74,7 +75,7 @@ function attach(form,signal){
   function refresh(period){
     const start=summaryDay(period.from),end=summaryDay(period.to);
     const area=period.platform==='TikTok'?'TikTok Shop':
-      period.channel==='all'?'ทุกช่องทาง':period.channel??period.platform??'';
+      period.channel?channelLabel(period.channel):period.platform??'';
     const text=[start&&end?(start===end?start:start+'–'+end):'',area].filter(Boolean).join(' · ');
     current.textContent=text||'ช่วงวันที่และตัวกรอง';
     mobile.setAttribute('aria-label',(order?'ค้นหาออเดอร์':'เปิดตัวกรอง')+' '+text);

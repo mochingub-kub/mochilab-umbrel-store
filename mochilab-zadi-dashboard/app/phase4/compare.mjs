@@ -1,5 +1,6 @@
 import {rangeSummary,lengthOf} from '../phase1/report.mjs';
 import {EVE_CHANNEL,EVE_NOTE} from '../phase1/eve.mjs';
+import {channelWhere,selectedChannels} from '../phase1/channel-scope.mjs';
 import {salesPeriod} from './sales.mjs';
 
 export function moveDay(date,days) {
@@ -17,9 +18,9 @@ export function parseWindow(db,url,from,to) {
 
 export function salesWindow(db,period) {
   const {from,to,channel}=period;
-  const days=lengthOf(from,to);
+  const days=lengthOf(from,to),scope=channelWhere(channel);
   const rows=db.prepare(`SELECT day,channel,sales,orders,units FROM sales_day_channel
-    WHERE day BETWEEN ? AND ? AND (?='all' OR channel=?) ORDER BY day,channel`).all(from,to,channel,channel);
+    WHERE day BETWEEN ? AND ? ${scope.sql} ORDER BY day,channel`).all(from,to,...scope.args);
   const groups=new Map(),observed=new Map();
   for(const row of rows){
     if(!groups.has(row.day)) groups.set(row.day,[]);
@@ -63,8 +64,9 @@ export function compareSales(db,url) {
   const a=hasPair?parseWindow(db,url,p.get('aFrom'),p.get('aTo')):
     {...b,from:moveDay(b.from,-lengthOf(b.from,b.to)),to:moveDay(b.from,-1)};
   const [before,after]=[a,b].map(period=>salesWindow(db,period));
-  const sources=new Set([...Object.keys(before.sourceChannels),...Object.keys(after.sourceChannels)]);
-  const equivalentCoverage=sources.size>0&&[...sources].every(key=>
+  const sources=b.channel.includes(',')?selectedChannels(b.channel):
+    [...new Set([...Object.keys(before.sourceChannels),...Object.keys(after.sourceChannels)])];
+  const equivalentCoverage=sources.length>0&&sources.every(key=>
     before.sourceChannels[key]===before.days&&after.sourceChannels[key]===after.days);
   const metrics=Object.fromEntries(Object.keys(before.summary).map(key=>{
     const a=before.summary[key],b=after.summary[key];

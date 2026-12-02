@@ -1,4 +1,5 @@
 import {routes,pageKeys,section} from './routes.mjs';
+import {installDropdowns} from './dropdown.mjs';
 import {enhanceControls} from './controls.mjs';
 import {request} from './api-client.mjs';
 import {mount as mountExports} from '../export-controls.mjs';
@@ -88,6 +89,7 @@ async function mount(main,module){
   controller=new AbortController();
   const {signal}=controller;
   enhanceControls(main,signal);
+  installDropdowns(main,signal);
   mountExports(main);
   await module.mount(main,signal);
   if(!signal.aborted) {

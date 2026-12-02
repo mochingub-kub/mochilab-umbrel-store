@@ -355,6 +355,12 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal(second.status,201);
   const list=await (await call('?month=2026-11&channel=Shopee')).json();
   assert.equal(list.items.length,2);
+  assert.equal((await call('','POST',{...sample,channel:'Facebook',name:'แคมเปญ Facebook'})).status,201);
+  const combined=await (await call('?month=2026-11&channel=TikTok,Shopee')).json();
+  assert.equal(combined.channel,'Shopee,TikTok');
+  assert.deepEqual(combined.items,list.items);
+  assert.equal((await (await call('?month=2026-11&channel=Facebook,Shopee,TikTok')).json()).items.length,3);
+  assert.equal((await call('?month=2026-11&channel=Shopee,Unknown')).status,400);
   const detail=await (await call('/'+id)).json();
   assert.equal(detail.windows.during.salesCents,500);
   assert.equal(detail.windows.during.units,1);
@@ -365,4 +371,70 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal((await call('/'+id,'PUT',{...sample,revision})).status,409);
   assert.equal((await call('/'+id+'/archive','POST',{revision:2})).status,200);
   assert.equal((await (await call('?month=2026-11&channel=Shopee')).json()).items.length,1);
+});
+
+test('two- and three-channel scopes add sales, orders and units across report routes', async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zadi-channel-set-'));
+  const dbPath=join(dir,'sales.sqlite'),store=new Store(dbPath);
+  const day=store.db.prepare(`INSERT INTO sales_day_channel(day,channel,sales,orders,units,reported,gross,cancelled,commercial,issues,returns,unknown_sku,missing_zort,baskets,qa)
+    VALUES(?,?,?,1,?,1,1,0,1,0,0,0,0,?, '{}')`);
+  const sku=store.db.prepare('INSERT INTO sales_day_channel_sku VALUES(?,?,?,?,?,1,?)');
+  const fact=store.db.prepare(`INSERT INTO report_facts(origin,day,channel,kind,fact_key,ordinal,payload,revision)
+    VALUES('live',?,?,'order',?,?,?,0)`);
+  const basket=JSON.stringify([[1,1000],[0,0],[0,0],[0,0]]);
+  for(const date of ['2026-11-01','2026-11-02']){
+    for(const [ordinal,[name,cents,units]] of [['Shopee',1100,2],['TikTok',2400,4],['Lazada',2900,3],['Facebook',8200,7]].entries()){
+      day.run(date,name,cents,units,basket);
+      sku.run(date,name,'ITEM-01','Example',cents,units);
+      fact.run(date,name,name+'|'+date,ordinal,JSON.stringify({orderId:date,date,channel:name,status:'Completed',salesCents:cents,units}));
+    }
+  }
+  store.db.close();
+  const app=startUmbrelServer({...base,NODE_ENV:'test',ZADI_INSECURE_LOCAL_TEST_BYPASS:'1',ZADI_DB_PATH:dbPath});
+  await wait(app.server);
+  t.after(async()=>{await app.close();rmSync(dir,{force:true,recursive:true});});
+  const query=new URLSearchParams({from:'2026-11-02',to:'2026-11-02'});
+  const get=(path,channel)=>fetch(origin(app.server)+'/api/'+path+'?'+new URLSearchParams({...Object.fromEntries(query),channel}));
+  async function report(path,scope) {
+    const response=await get(path,scope);
+    assert.equal(response.status,200,path);
+    return response.json();
+  }
+  const metrics={
+    overview:r=>r.kpis.current, products:r=>r.summary, channels:r=>r.summary,
+    orders:r=>({...r,orders:r.total}),
+    compare:r=>Object.fromEntries(Object.entries(r.metrics).map(([key,value])=>[key,value.b]))
+  };
+  for(const selection of [['Shopee','TikTok'],['Shopee','TikTok','Lazada']]){
+    for(const [path,read] of Object.entries(metrics)){
+      const single=await Promise.all(selection.map(async key=>read(await report(path,key))));
+      const combined=await report(path,[...selection].reverse().join(','));
+      assert.equal((combined.period??combined.b.period).channel,selection.join(','));
+      for(const key of ['salesCents','orders','units']) {
+        assert.equal(read(combined)[key],single.reduce((sum,item)=>sum+item[key],0),path+' '+key);
+      }
+      if(path==='overview') assert.deepEqual(Object.keys(combined.daily[0].byChannel).sort(),[...selection].sort());
+      if(path==='channels') assert.deepEqual(combined.channels.map(row=>row.channel),selection);
+      if(path==='orders') assert.deepEqual(combined.orders.map(row=>row.channel).sort(),[...selection].sort());
+      if(path==='products') assert.equal(combined.products[0].salesCents,combined.summary.salesCents);
+      assert.equal((await get(path,'Shopee,unknown')).status,400);
+    }
+  }
+  const XLSX=await load('node_modules/xlsx/xlsx.mjs');
+  for(const file of ['orders','sales']){
+    const response=await get('exports/'+file+'.xlsx','Shopee,TikTok');
+    assert.equal(response.status,200);
+    const workbook=XLSX.read(await response.arrayBuffer());
+    assert.ok(workbook.SheetNames.length);
+    const content=JSON.stringify(workbook.Sheets);
+    assert.match(content,/Shopee/);
+    assert.match(content,/TikTok/);
+    if(file==='orders') assert.doesNotMatch(content,/Facebook|Lazada/);
+  }
+  const partial=await report('compare','Shopee,Other');
+  assert.equal(partial.equivalentCoverage,false);
+  assert.equal(partial.metrics.salesCents.growth,null);
+  assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,Facebook'),await report('overview','all'));
+  const legacy=await fetch(origin(app.server)+'/orders?channel=Shopee%2CTikTok',{redirect:'manual'});
+  assert.equal(legacy.headers.get('location'),'/insights/orders?channel=Shopee%2CTikTok');
 });
