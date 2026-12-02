@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.6"
+version: "0.3.7"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,6 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ปุ่มดาวน์โหลดอยู่แถวเดียวกับตัวกรอง โดนัทช่องทางใหญ่ขึ้นและมีเปอร์เซ็นต์บนกราฟ
-  เอาแถบข้อมูลล่าสุดและข้อความเงื่อนไขออกจากภาพรวม ย้ายคำอธิบายไปไว้ในไอคอน ⓘ
-  หมวดหมู่สินค้าแสดงสัดส่วนเปอร์เซ็นต์ หน้าวิเคราะห์การตลาดมีกราฟยอดขายมาจากไหนและทุก 100 คลิกได้กี่ออเดอร์
+  โทนสีใหม่ขาว-ดำเน้นส้ม แถวตัวเลขหลักอยู่ในการ์ดเดียวพร้อมลูกศรขึ้นลง
+  กราฟช่วงก่อนเป็นเส้นเทาอ่อน กล่องตัวเลขบนกราฟบอกเปอร์เซ็นต์เทียบช่วงก่อน
+  สินค้าขายดีแบบแท่งเทียบช่วงก่อน ปุ่มดูเพิ่มบนการ์ด และป้ายสถานะออเดอร์แบบมีจุดสี
