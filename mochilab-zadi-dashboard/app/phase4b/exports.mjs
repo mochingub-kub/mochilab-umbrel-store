@@ -5,6 +5,7 @@ import {channelBreakdown} from '../review-20261112/test-source/lib/export-channe
 import {MINI_REPORT_HEADERS} from '../review-20261112/test-source/lib/export-workbook.mjs';
 import {PLATFORM_STOCK_DETAIL_HEADERS,PLATFORM_STOCK_MONTHLY_HEADERS,PLATFORM_STOCK_EXCEPTION_HEADERS,platformStockExport} from '../review-20261112/test-source/lib/zort-quantities.mjs';
 import {lengthOf,rangeSummary} from '../phase1/report.mjs';
+import {includesChannel} from '../phase1/channel-scope.mjs';
 import {channelsReport,salesPeriod} from '../phase4/sales.mjs';
 import {bad,orders} from './orders.mjs';
 
@@ -65,7 +66,7 @@ export function salesWorkbook(store,url) {
   const period=salesPeriod(db,url),{from,to,channel}=period;
   const {summary,qa}=rangeSummary(db,from,to,channel);
   const by=channelsReport(db,period);
-  const facts=store.facts(from,to).filter(row=>channel==='all'||row.channel===channel);
+  const facts=store.facts(from,to).filter(row=>includesChannel(channel,row.channel));
   const dates=Array.from({length:lengthOf(from,to)},(_,i)=>new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10));
   const breakdown=channelBreakdown(facts,dates,channel,true);
   const book=XLSX.utils.book_new(),mini=mode==='mini';
@@ -84,7 +85,7 @@ export function salesWorkbook(store,url) {
       ...(mini?[]:[baht(summary.medianCents),baht(Math.round(summary.salesCents/dates.length)),summary.issues])]]);
   sheet('ช่องทาง',MINI_REPORT_HEADERS.ช่องทาง,by.channels.filter(row=>row.salesCents||row.orders||row.units).map(row=>
     [row.channel,row.orders,row.units,baht(row.salesCents),row.aovCents===null?'':baht(row.aovCents),row.unitsPerOrder??'',row.contribution]));
-  const monthlyChannels=[...CHANNELS,...by.channels.filter(row=>!CHANNELS.includes(row.channel)&&(row.salesCents||row.units||row.orders)).map(row=>row.channel)];
+  const monthlyChannels=channel.includes(',')?by.channels.map(row=>row.channel):[...CHANNELS,...by.channels.filter(row=>!CHANNELS.includes(row.channel)&&(row.salesCents||row.units||row.orders)).map(row=>row.channel)];
   sheet('รายเดือน',['เดือน',...salesHeaders,...monthlyChannels],
     by.monthly.map(row=>[row.date,...values(row),...monthlyChannels.map(channel=>baht(row.channels[channel]??0))]));
   sheet('รายวัน',MINI_REPORT_HEADERS.รายวัน,breakdown.dailyByChannel.map(row=>[row.date,row.channel,...values(row)]));

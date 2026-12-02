@@ -1,3 +1,4 @@
+import {focusControl} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {thaiDate} from '/polish/dates.mjs';
 import {moneyColumn,moneyFormatter} from '/polish/money.mjs';
@@ -243,7 +244,7 @@ export function mount(main,signal) {
           const row=table(form).insertRow();
           for(const cell of cells(kind,blank[kind])) row.insertCell().innerHTML=cell;
           showEmpty(form);
-          row.querySelector('input,select').focus();
+          queueMicrotask(()=>focusControl(row.querySelector('input,select')));
         }
       });
       form.addEventListener('change',event=>{

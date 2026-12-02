@@ -13,7 +13,7 @@ export function opsNav(html,current){
 const filters=demo=>`<form id="filters" class="ops-filters panel"><div class="order-fields">
   ${label('เลขออเดอร์','<input name="order" type="search" maxlength="150" placeholder="ค้นหาเลขออเดอร์">')}
   ${label('SKU','<input name="sku" type="search" maxlength="150" placeholder="ค้นหา SKU">')}
-  ${label('ช่องทาง','<select name="channel"><option value="all">ทุกช่องทาง</option>'+['Shopee','TikTok','Lazada','Facebook','Thaimart','EVE AND BOY','Other'].map(x=>`<option>${x}</option>`).join('')+'</select>')}
+  ${label('ช่องทาง','<select name="channel" data-multi-channel><option value="all">ทุกช่องทาง</option>'+['Shopee','TikTok','Lazada','Facebook','Thaimart','EVE AND BOY','Other'].map(x=>`<option>${x}</option>`).join('')+'</select>')}
   ${label('ตั้งแต่','<input name="from" type="hidden" data-date-be>')}${label('ถึง','<input name="to" type="hidden" data-date-be>')}
   ${label('สถานะ','<select name="status"><option value="">ทุกสถานะ</option></select>')}
   ${label('ตรวจสอบ','<select name="check"><option value="">ทั้งหมด</option><option value="returns">คืนสินค้ารอตรวจ</option><option value="sku">ไม่พบ SKU</option><option value="zort">ไม่พบใน ZORT</option></select>')}

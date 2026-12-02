@@ -10,7 +10,8 @@ import {connectUploads} from '../phase3/http.mjs';
 import {connectAnalytics} from '../phase4/http.mjs';
 import {Marketing} from '../phase4/marketing.mjs';
 import {connectOperations} from '../phase4b/http.mjs';
-import {CHANNELS,aggregate} from '../review-20261112/test-source/lib/engine.mjs';
+import {parseChannel,includesChannel} from '../phase1/channel-scope.mjs';
+import {aggregate} from '../review-20261112/test-source/lib/engine.mjs';
 import {resolveAuthConfig,createAccessVerifier} from './access.mjs';
 import {scheduleNightlyBackup} from './backup.mjs';
 
@@ -84,12 +85,12 @@ export function startProductionServer(env=process.env) {
       }
 
       if(rehearsal&&url.pathname==='/api/rehearsal/sales') {
-        const from=url.searchParams.get('from'),to=url.searchParams.get('to'),channel=url.searchParams.get('channel')??'all';
-        if(!isoDate(from)||!isoDate(to)||from>to||lengthOf(from,to)>366||!['all',...CHANNELS,'EVE AND BOY','Other'].includes(channel)) {
+        const from=url.searchParams.get('from'),to=url.searchParams.get('to'),channel=parseChannel(url.searchParams.get('channel'));
+        if(!isoDate(from)||!isoDate(to)||from>to||lengthOf(from,to)>366||!channel) {
           return json(res,400,{error:'Choose valid ISO dates and channel'});
         }
         const data=rangeSummary(db,from,to,channel);
-        const facts=store.facts(from,to).filter(row=>channel==='all'||row.channel===channel);
+        const facts=store.facts(from,to).filter(row=>includesChannel(channel,row.channel));
         const {summary,qa,baskets,channels:byChannel,products,stock}=aggregate(facts);
         return json(res,200,{data,legacy:{summary,qa,baskets,channels:byChannel,products,stock}});
       }
@@ -105,10 +106,10 @@ export function startProductionServer(env=process.env) {
           start.setUTCDate(start.getUTCDate()-30);
           from=start.toISOString().slice(0,10);
         }
-        const channel=url.searchParams.get('channel')??'all';
+        const channel=parseChannel(url.searchParams.get('channel'));
         const compare=url.searchParams.get('compare')??'previous';
         if(!isoDate(from)||!isoDate(to)||from>to||lengthOf(from,to)>31||
-            !['all',...CHANNELS,'EVE AND BOY','Other'].includes(channel)||!['previous','none'].includes(compare)) {
+            !channel||!['previous','none'].includes(compare)) {
           db.exec('ROLLBACK');
           return json(res,400,{error:'Choose ISO dates for a period of 1–31 days, a valid channel, and valid comparison'});
         }

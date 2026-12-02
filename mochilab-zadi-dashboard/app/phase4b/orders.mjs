@@ -1,3 +1,4 @@
+import {channelWhere} from '../phase1/channel-scope.mjs';
 import {salesPeriod} from '../phase4/sales.mjs';
 
 export const bad=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -20,8 +21,7 @@ function filters(db,url) {
   if (!Number.isSafeInteger(page)||page<1||page>Math.floor(maxPage/pageSize)) throw bad('เลขหน้าไม่ถูกต้อง');
   return {period,terms,page};
 }
-const base=`FROM report_facts f WHERE f.kind='order' AND f.day BETWEEN ? AND ? AND (?='all' OR f.channel=?)`;
-const sql=`${base} AND (?='' OR instr(lower(${orderId}),lower(?))>0)
+const search=` AND (?='' OR instr(lower(${orderId}),lower(?))>0)
   AND (?='' OR lower(${orderStatus})=lower(?) OR lower(${canonical})=lower(?))
   AND (?='' OR EXISTS (SELECT 1 FROM json_each(f.payload,'$.detailLines') l
     WHERE instr(lower(json_extract(l.value,'$.sku')),lower(?))>0)
@@ -47,16 +47,18 @@ const summarize=rows=>rows.map(row=>skuDetails(row,JSON.parse(row.payload)));
 export function orders(db,url,{full=false}={}) {
   const {period,terms,page}=filters(db,url);
   const {from,to,channel}=period,{order,sku,status,check,type}=terms;
-  const filtered=sql+checks[check]+" AND (?='' OR json_extract(f.payload,'$.orderType')=?)";
-  const scope=[from,to,channel,channel];
-  const args=[...scope,order,order,status,status,status,sku,sku,sku,type,type];
+  const scope=channelWhere(channel,'f.channel');
+  const base=`FROM report_facts f WHERE f.kind='order' AND f.day BETWEEN ? AND ? ${scope.sql}`;
+  const filtered=base+search+checks[check]+" AND (?='' OR json_extract(f.payload,'$.orderType')=?)";
+  const scopeArgs=[from,to,...scope.args];
+  const args=[...scopeArgs,order,order,status,status,status,sku,sku,sku,type,type];
   const totals=db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(json_extract(f.payload,'$.salesCents')),0) AS salesCents,
     COALESCE(SUM(json_extract(f.payload,'$.units')),0) AS units,
     COALESCE(MAX(json_extract(f.payload,'$.salesCents') % 100 <> 0),0) AS fractionalSales ${filtered}`).get(...args);
   const select=`SELECT origin,day,channel,payload ${filtered} ORDER BY day DESC,channel,${orderId},origin,ordinal`;
   const rows=full?db.prepare(select).all(...args):db.prepare(select+' LIMIT ? OFFSET ?').all(...args,pageSize,(page-1)*pageSize);
   const statuses=db.prepare(`SELECT DISTINCT ${orderStatus} AS status ${base} AND ${orderStatus} IS NOT NULL ORDER BY status`)
-    .all(...scope).map(row=>row.status).filter(Boolean);
+    .all(...scopeArgs).map(row=>row.status).filter(Boolean);
   return {period,terms,page,pageSize,total:totals.count,salesCents:totals.salesCents,units:totals.units,fractionalSales:!!totals.fractionalSales,statuses,orders:summarize(rows)};
 }
 

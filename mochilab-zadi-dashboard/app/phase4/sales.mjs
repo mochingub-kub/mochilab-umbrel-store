@@ -2,9 +2,7 @@ import { EVE_CHANNEL,EVE_NOTE } from '../phase1/eve.mjs';
 import { categories as categoryKeys } from '../polish/categories.mjs';
 import { categorizedCatalog } from '../phase1/catalog-view.mjs';
 import { comparableSales,lengthOf,rangeSummary,trendBreakdown,zeroValueCounts } from '../phase1/report.mjs';
-import { CHANNELS } from '../review-20261112/test-source/lib/engine.mjs';
-
-const channels=[...CHANNELS,'EVE AND BOY','Other'];
+import {channelWhere,parseChannel,selectedChannels} from '../phase1/channel-scope.mjs';
 const offset=(day,n)=>{
   const date = new Date(day+'T00:00:00Z');
   date.setUTCDate(date.getUTCDate()+n);
@@ -15,8 +13,8 @@ const iso=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>='1900-01-01'&&
 export function salesPeriod(db,url) {
   const max=db.prepare('SELECT MAX(day) AS last FROM sales_day_channel').get().last??new Date().toISOString().slice(0,10);
   const to=url.searchParams.get('to')??max,from=url.searchParams.get('from')??(iso(to)?to.slice(0,7)+'-01':'');
-  const channel=url.searchParams.get('channel')??'all';
-  if (!iso(from)||!iso(to)||from>to||lengthOf(from,to)>366||!['all',...channels].includes(channel)) {
+  const channel=parseChannel(url.searchParams.get('channel'));
+  if (!iso(from)||!iso(to)||from>to||lengthOf(from,to)>366||!channel) {
     const error=new Error('เลือกช่วงวันที่ที่ถูกต้อง ไม่เกิน 366 วัน และเลือกช่องทางจากรายการ'); error.status=400; throw error;
   }
   return {from,to,channel};
@@ -26,8 +24,9 @@ export function precedingPeriod(period){
   return {...period,from:offset(from,-lengthOf(from,to)),to:offset(from,-1)};
 }
 function dayTotals(db,from,to,channel){
+  const scope=channelWhere(channel);
   const rows=db.prepare(`SELECT day,SUM(sales) AS sales,SUM(orders) AS orders FROM sales_day_channel
-    WHERE day BETWEEN ? AND ? AND (?='all' OR channel=?) GROUP BY day`).all(from,to,channel,channel);
+    WHERE day BETWEEN ? AND ? ${scope.sql} GROUP BY day`).all(from,to,...scope.args);
   return new Map(rows.map(row=>[row.day,row]));
 }
 function salesTrend(db,period,days){
@@ -65,11 +64,12 @@ export function productsReport(db,period) {
   const rules=JSON.parse(db.prepare('SELECT payload FROM rules JOIN rules_history USING(revision)').get().payload);
   const overrides=rules.skuCategories??{};
   const currentCatalog=rules.skuCatalogSource?categorizedCatalog(db,rules):null;
+  const scope=channelWhere(channel,'o.channel');
   const categories=new Map(db.prepare(`SELECT json_extract(l.payload,'$.sku') AS sku,
     MIN(json_extract(l.payload,'$.category')) AS first,MAX(json_extract(l.payload,'$.category')) AS last
     FROM source_orders o JOIN source_lines l ON o.id=l.order_id WHERE o.day BETWEEN ? AND ?
-    AND (?='all' OR o.channel=?) AND COALESCE(json_extract(l.payload,'$.category'),'')<>''
-    GROUP BY sku`).all(previous.from,to,channel,channel).map(row=>[row.sku,row.first===row.last?row.first:null]));
+    ${scope.sql} AND COALESCE(json_extract(l.payload,'$.category'),'')<>''
+    GROUP BY sku`).all(previous.from,to,...scope.args).map(row=>[row.sku,row.first===row.last?row.first:null]));
   const products=[...new Set([...currentSku.keys(),...oldSku.keys()])].map(sku=>{
     const now=currentSku.get(sku),before=oldSku.get(sku);
     const item=currentCatalog?currentCatalog.get(sku):JSON.parse(catalog.get(sku)?.payload??'null');
@@ -97,7 +97,8 @@ export function productsReport(db,period) {
 export function channelsReport(db,period) {
   const {from,to,channel}=period;
   const {summary,baskets}=rangeSummary(db,from,to,channel);
-  const names=channel==='all'?channels:[channel];
+  const names=selectedChannels(channel);
+  const scope=channelWhere(channel);
   const reports=names.map(name=>{
     const c=rangeSummary(db,from,to,name).summary;
     const estimate=name===EVE_CHANNEL&&(c.salesCents!==0||c.units!==0);
@@ -105,7 +106,7 @@ export function channelsReport(db,period) {
       unitsPerOrder:estimate?null:c.unitsPerOrder,...(estimate?{note:EVE_NOTE}:{}),contribution:summary.salesCents?c.salesCents/summary.salesCents:0};
   });
   const rows=db.prepare(`SELECT day,channel,sales,orders,units FROM sales_day_channel WHERE day BETWEEN ? AND ?
-    AND (?='all' OR channel=?)`).all(from,to,channel,channel);
+    ${scope.sql}`).all(from,to,...scope.args);
   const span=lengthOf(from,to);
   const days=new Map(), months=new Map();
   const record=date=>({date,salesCents:0,orders:0,units:0,channels:{}});

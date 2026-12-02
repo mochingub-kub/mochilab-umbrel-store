@@ -3,11 +3,12 @@ import {CHANNELS} from './engine.mjs';
 // Export facts use the same captured live/archive/frozen rows as the parent report.
 // Do not repeat total rows alongside channel rows: Excel sums must remain additive.
 export function channelBreakdown(rows,dates,selectedChannel,monthlyProducts=false){
+ const selected=selectedChannel.split(',');
  const daily=new Map(),products=new Map(),monthly=new Map(),observed=new Set();
  for(const row of rows){
   if(row.kind!=='channel'&&row.kind!=='product')continue;
   const p=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;
-  if(selectedChannel!=='all'&&p.channel!==selectedChannel)continue;
+  if(selectedChannel!=='all'&&!selected.includes(p.channel))continue;
   observed.add(p.channel);
   const key=JSON.stringify(row.kind==='channel'?[p.date,p.channel]:[p.sku,p.channel]);
   const collection=row.kind==='channel'?daily:products;
@@ -21,7 +22,7 @@ export function channelBreakdown(rows,dates,selectedChannel,monthlyProducts=fals
    monthly.set(monthlyKey,item);
   }
  }
- const channels=selectedChannel==='all'?[...CHANNELS,...[...observed].filter(c=>!CHANNELS.includes(c)).sort()]:[selectedChannel];
+ const channels=selectedChannel==='all'?[...CHANNELS,...[...observed].filter(c=>!CHANNELS.includes(c)).sort()]:selected;
  return {
   dailyByChannel:dates.flatMap(date=>channels.map(channel=>daily.get(JSON.stringify([date,channel]))??{date,channel,salesCents:0,orders:0,units:0})),
   productsByChannel:[...products.values()].sort((a,b)=>b.salesCents-a.salesCents||a.sku.localeCompare(b.sku)||a.channel.localeCompare(b.channel)),

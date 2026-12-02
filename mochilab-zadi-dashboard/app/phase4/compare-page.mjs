@@ -70,6 +70,7 @@ export function mount(main,signal){
   const root=main.querySelector('[data-compare-content]');
   const status=main.querySelector('[data-compare-status]');
   const channel=main.querySelector('[data-channel]');
+  channel.value=new URLSearchParams(location.search).get('channel')??'all';
   const forms=Object.fromEntries([...main.querySelectorAll('[data-compare-period]')].map(form=>[form.dataset.comparePeriod,form]));
   const pickers={};
   let sequence=0;

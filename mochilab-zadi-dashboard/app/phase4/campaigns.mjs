@@ -1,10 +1,9 @@
 import {randomUUID} from 'node:crypto';
-import {CHANNELS} from '../review-20261112/test-source/lib/engine.mjs';
-import {EVE_CHANNEL} from '../phase1/eve.mjs';
+import {channelWhere,parseChannel,salesChannels} from '../phase1/channel-scope.mjs';
 import {lengthOf} from '../phase1/report.mjs';
 import {moveDay,parseWindow,salesWindow} from './compare.mjs';
 
-const channels=new Set([...CHANNELS,EVE_CHANNEL,'Other']);
+const channels=new Set(salesChannels);
 const bad=(message,status=400)=>Object.assign(new Error(message),{status});
 const localDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());
 const isoDate=day=>typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&day>='1900-01-01'&&
@@ -22,14 +21,15 @@ function campaign(db,id) {
 }
 export function campaignCalendar(db,url) {
   const today=localDay();
-  const month=url.searchParams.get('month')??today.slice(0,7), channel=url.searchParams.get('channel')??'all';
-  if(!isoDate(month+'-01')||channel!=='all'&&!channels.has(channel)) throw bad('เลือกเดือนและช่องทางที่ถูกต้อง');
+  const month=url.searchParams.get('month')??today.slice(0,7), channel=parseChannel(url.searchParams.get('channel'));
+  if(!isoDate(month+'-01')||!channel) throw bad('เลือกเดือนและช่องทางที่ถูกต้อง');
   const first=month+'-01';
   const marker=new Date(first+'T00:00:00Z');
   marker.setUTCMonth(marker.getUTCMonth()+1,0);
   const last=marker.toISOString().slice(0,10);
+  const scope=channelWhere(channel);
   const rows=db.prepare(`SELECT id FROM campaigns WHERE archived_at IS NULL AND start_day<=? AND end_day>=?
-    AND (?='all' OR channel=?) ORDER BY start_day, end_day, name, id`).all(last,first,channel,channel);
+    ${scope.sql} ORDER BY start_day, end_day, name, id`).all(last,first,...scope.args);
   return {month,today,channel,items:rows.map(row=>campaign(db,row.id))};
 }
 function normalized(db,url,payload,prior) {
