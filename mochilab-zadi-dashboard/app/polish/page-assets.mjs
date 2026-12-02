@@ -9,16 +9,12 @@ const attribute=value=>value.replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<'
 const readers={
   overview:'/overview.js',products:'/analytics-page.mjs',channels:'/analytics-page.mjs',marketing:'/analytics-page.mjs',
   data:'/data-page.mjs',orders:'/operations.mjs',settings:'/operations.mjs',
-  compare:'/compare-page.mjs',campaigns:'/polish/empty-page.mjs'
+  compare:'/compare-page.mjs',campaigns:'/campaign-page.mjs'
 };
-const pending={
-  compare:['เปรียบเทียบสองช่วง'],
-  campaigns:['ปฏิทินแคมเปญ','รายการแคมเปญจะเปิดในรุ่นถัดไป']
-};
-function pendingPage(base,key){
-  const [title,description]=pending[key];
-  const main=key==='compare'?readFileSync(new URL('../phase4/compare-main.html',import.meta.url),'utf8'):
-    `<main class="shell pending-page" id="overview" tabindex="-1" data-page="${key}"><h1>${title}</h1><p class="report-empty">${description}</p></main>`;
+const newPages={compare:['เปรียบเทียบสองช่วง','compare'],campaigns:['ปฏิทินแคมเปญ','campaign']};
+function featurePage(base,key){
+  const [title,file]=newPages[key];
+  const main=readFileSync(new URL('../phase4/'+file+'-main.html',import.meta.url),'utf8');
   return base.replace(/<title>.*?<\/title>/,`<title>${title} · ZADI &amp; JO</title>`)
     .replace(/<main\b[\s\S]*?<\/main>/,()=>main);
 }
@@ -39,7 +35,7 @@ export function buildPageAssets(files) {
   for(const [key,path] of Object.entries(routes)){
     const original=files.get(key==='overview'?'/':'/'+key)?.[1].toString();
     const requiresDesktop=['products','channels','marketing','settings','compare'].includes(key);
-    const html=sharedPage(original??pendingPage(files.get('/')[1].toString(),key),path)
+    const html=sharedPage(original??featurePage(files.get('/')[1].toString(),key),path)
       .replace('</main>',requiresDesktop?'<p class="phone-desktop-note report-empty">ดูบนคอมเพื่อใช้หน้านี้</p></main>':'</main>');
     const styles=[];
     const page=html.replace(/<style>([\s\S]*?)<\/style>/g,(_all,value)=>{styles.push(value);return '';})

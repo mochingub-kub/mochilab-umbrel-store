@@ -27,4 +27,3 @@ export function sharedPage(html,active){
     .replace('</head>',`<style>${css}</style></head>`);
 }
 export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
-sharedFiles.set('/polish/empty-page.mjs',['text/javascript','export function mount() {}']);

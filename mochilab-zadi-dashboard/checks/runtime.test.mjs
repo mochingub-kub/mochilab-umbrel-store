@@ -101,11 +101,12 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
     await response.text();
   }
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
+  assert.equal((await call('/api/campaigns')).status,403);
 
   for (const path of ['/', '/insights/products', '/insights/channels', '/growth/analytics', '/manage/data',
     '/insights/orders', '/manage/settings', '/compare', '/growth/campaigns',
     '/overview.js', '/analytics-view.mjs', '/data-page.mjs', '/operations.mjs',
-    '/polish/controls.mjs', '/api/compare', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
+    '/polish/controls.mjs', '/api/compare', '/api/campaigns', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
     const response = await call(path, owner);
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
@@ -323,4 +324,45 @@ test('comparison keeps independent windows, missing days and full-coverage growt
   assert.equal(partial.metrics.salesCents.diff,3000);
   const response=await request('/api/compare?aFrom=2026-11-01');
   assert.equal(response.status,400);
+});
+
+
+test('campaigns preserve SKU selections, reject stale edits, and expose scoped period totals', async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zadi-campaign-'));
+  const dbPath=join(dir,'campaign.sqlite'),store=new Store(dbPath);
+  store.db.prepare('INSERT INTO sku_catalog VALUES (?,?)').run('DEMO-01',JSON.stringify({sku:'DEMO-01',name:'Example',type:'Single'}));
+  const addDay=store.db.prepare(`INSERT INTO sales_day_channel(day,channel,sales,orders,units,reported,gross,cancelled,commercial,issues,returns,unknown_sku,missing_zort,baskets,qa)
+    VALUES(?,'Shopee',700,1,2,1,1,0,1,0,0,0,0,?, '{}')`);
+  addDay.run('2026-11-02',JSON.stringify([[0,0],[0,0],[0,0],[0,0],[0,0]]));
+  store.db.exec(`INSERT INTO sales_day_channel_sku VALUES('2026-11-02','Shopee','DEMO-01','Example',500,1,1)`);
+  store.db.close();
+  const app=startUmbrelServer({...base,NODE_ENV:'test',ZADI_INSECURE_LOCAL_TEST_BYPASS:'1',ZADI_DB_PATH:dbPath});
+  await wait(app.server);
+  t.after(async()=>{await app.close();rmSync(dir,{force:true,recursive:true});});
+  const local=origin(app.server);
+  async function call(path,method='GET',data,header=true){
+    return fetch(local+'/api/campaigns'+path,{method,headers:header?{origin:local,'x-zadi-campaign':'1','content-type':'application/json'}:{},
+      body:data?JSON.stringify(data):undefined});
+  }
+  const sample={name:'ตัวอย่าง',channel:'Shopee',from:'2026-11-02',to:'2026-11-02',notes:'ทดสอบ',skus:['DEMO-01','DEMO-01']};
+  assert.equal((await call('','POST',sample,false)).status,403);
+  assert.equal((await call('','POST',{...sample,skus:['UNKNOWN']})).status,400);
+  const add=await call('','POST',sample);
+  assert.equal(add.status,201);
+  const {id,revision,skus}=await add.json();
+  assert.deepEqual(skus,['DEMO-01']);
+  const second=await call('','POST',{...sample,name:'แคมเปญซ้อน',skus:[]});
+  assert.equal(second.status,201);
+  const list=await (await call('?month=2026-11&channel=Shopee')).json();
+  assert.equal(list.items.length,2);
+  const detail=await (await call('/'+id)).json();
+  assert.equal(detail.windows.during.salesCents,500);
+  assert.equal(detail.windows.during.units,1);
+  assert.equal(detail.windows.after.salesCents,null);
+  assert.equal(detail.overlap.length,1);
+  const changed=await call('/'+id,'PUT',{...sample,revision,name:'แก้แล้ว'});
+  assert.equal((await changed.json()).revision,2);
+  assert.equal((await call('/'+id,'PUT',{...sample,revision})).status,409);
+  assert.equal((await call('/'+id+'/archive','POST',{revision:2})).status,200);
+  assert.equal((await (await call('?month=2026-11&channel=Shopee')).json()).items.length,1);
 });

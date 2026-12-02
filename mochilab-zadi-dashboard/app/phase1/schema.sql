@@ -47,3 +47,22 @@ CREATE TABLE IF NOT EXISTS import_field_revisions (
   batch INTEGER PRIMARY KEY REFERENCES import_batches(id), revision INTEGER NOT NULL REFERENCES rules_history(revision)
 );
 CREATE INDEX IF NOT EXISTS report_order_filters ON report_facts(kind,day,channel);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  start_day TEXT NOT NULL,
+  end_day TEXT NOT NULL CHECK(end_day>=start_day),
+  notes TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  archived_at TEXT
+);
+CREATE TABLE IF NOT EXISTS campaign_skus (
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id),
+  sku TEXT NOT NULL,
+  PRIMARY KEY(campaign_id,sku)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS campaign_date_range ON campaigns(start_day,end_day,channel);

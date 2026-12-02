@@ -1,0 +1,37 @@
+<main class="shell campaign-page pending-page" id="overview" data-page="campaigns" tabindex="-1">
+  <div class="campaign-heading"><h1>ปฏิทินแคมเปญ</h1><button type="button" class="campaign-control campaign-primary desktop-feature" data-new>เพิ่มแคมเปญ</button></div>
+  <section class="panel campaign-panel">
+    <div class="campaign-toolbar">
+      <div class="campaign-month-select">
+        <button type="button" class="campaign-control" aria-label="เดือนก่อน" data-shift="-1">‹</button>
+        <h2 data-month aria-live="polite"></h2>
+        <button type="button" class="campaign-control" aria-label="เดือนถัดไป" data-shift="1">›</button>
+      </div>
+      <label class="range-field"><span class="filter-label">ช่องทาง</span><select class="campaign-control" data-calendar-channel aria-label="กรองช่องทาง"></select></label>
+    </div>
+    <p class="trend-note" role="status" data-campaign-status></p>
+    <div data-calendar class="desktop-feature"></div>
+    <div data-campaign-list></div>
+  </section>
+  <section data-campaign-detail class="desktop-feature"></section>
+  <dialog class="campaign-editor desktop-feature" aria-labelledby="campaign-editor-title">
+    <form class="shared-filter-form" data-campaign-form>
+      <h2 id="campaign-editor-title">แคมเปญ</h2>
+      <label>ชื่อแคมเปญ<input name="name" maxlength="120" required></label>
+      <label>ช่องทาง<select name="channel" required></select></label>
+      <fieldset data-campaign-dates><legend class="visually-hidden">ช่วงแคมเปญ</legend>
+        <input name="from" type="hidden"><input name="to" type="hidden">
+      </fieldset>
+      <fieldset class="campaign-sku-picker">
+        <legend>SKU ในโปรโมชัน</legend>
+        <label>ค้นชื่อหรือ SKU<input type="search" data-sku-search maxlength="150"></label>
+        <p class="trend-note" data-sku-summary>ทั้งช่องทาง</p>
+        <div data-sku-picks></div>
+      </fieldset>
+      <label>หมายเหตุ<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+      <p role="alert" class="trend-note" data-edit-status></p>
+      <div class="campaign-actions"><button type="button" class="campaign-control" data-editor-close>ยกเลิก</button>
+        <button type="submit" class="campaign-control campaign-primary">บันทึก</button></div>
+    </form>
+  </dialog>
+</main>
