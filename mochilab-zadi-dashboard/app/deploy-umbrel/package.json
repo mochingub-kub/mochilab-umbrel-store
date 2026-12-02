@@ -1,0 +1,9 @@
+{
+  "name": "zadi-dashboard-umbrel",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jose": "6.2.19",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}

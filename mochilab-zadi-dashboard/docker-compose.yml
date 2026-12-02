@@ -1,0 +1,24 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mochilab-zadi-dashboard_server_1
+      APP_PORT: 8787
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:c2d7450b6e9e5d1cb7a7623047a5a08fb2380032@sha256:043867d5b3eac401857fc479a234175dcbab0a805b20cfd6325e991ed55e7805
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,nosuid,nodev,noexec
+    environment:
+      NODE_ENV: production
+      ZADI_BIND: 0.0.0.0
+      ZADI_PORT: 8787
+      ZADI_DB_PATH: /data/zadi.sqlite
+      ZADI_BACKUP_DIR: /data/backups
+    volumes:
+      - ${APP_DATA_DIR}/data:/data

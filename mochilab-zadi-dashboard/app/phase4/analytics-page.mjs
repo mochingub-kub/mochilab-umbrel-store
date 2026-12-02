@@ -1,0 +1,89 @@
+import {drawDots} from '/polish/dots.mjs';
+import {render,tabs,trafficMetrics} from './analytics-view.mjs';
+
+const page=document.querySelector('main').dataset.page;
+const root=document.querySelector('#detail-content');
+const status=document.querySelector('#detail-status');
+const form=document.querySelector('#detail-filters');
+const params=new URLSearchParams(location.search);
+const defaults={channels:'performance',marketing:'channels'};
+let tab=Object.hasOwn(tabs[page]??{},params.get('tab'))?params.get('tab'):defaults[page];
+let metric=Object.hasOwn(trafficMetrics,params.get('metric'))?params.get('metric'):'impressions';
+let data,sequence=0,visibleRows=50;
+
+function draw(focus) {
+  if (!data) return;
+  const notes=root.querySelector('details')?.open;
+  const settingsAvailable=Boolean(document.querySelector('.top-tabs a[href="/settings"]'));
+  root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable);
+  const chart=root.querySelector('[data-dot-chart]');
+  if(chart) drawDots(chart,data.trend.rows,{compare:!!data.comparison,monthly:data.trend.unit==='month'});
+  if (notes && root.querySelector('details')) root.querySelector('details').open=true;
+  if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
+  if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
+  if (focus==='metric') root.querySelector('#traffic-metric')?.focus();
+}
+function urlState() {
+  if (!data) return;
+  const query=new URLSearchParams(data.period);
+  if (tab) query.set('tab',tab);
+  if (page==='marketing') query.set('metric',metric);
+  history.replaceState(null,'',location.pathname+'?'+query);
+}
+async function load(query) {
+  const run=++sequence;
+  status.textContent='กำลังโหลดรายงาน';
+  try {
+    const response=await fetch('/api/'+page+'?'+query);
+    const value=await response.json();
+    if (run!==sequence) return;
+    if (!response.ok) throw new Error(value.error);
+    data=value;
+    visibleRows=50;
+    for (const [key,result] of Object.entries(data.period)) {
+      const field=form.elements.namedItem(key);
+      if (field) field.value=result;
+    }
+    draw();
+    urlState();
+    form.dataset.appliedPeriod=new URLSearchParams(data.period).toString();
+    form.dispatchEvent(new CustomEvent('zadi:period',{detail:data.period}));
+    status.textContent='';
+  } catch (error) {
+    if (run!==sequence) return;
+    data=null;
+    root.replaceChildren();
+    status.textContent=error.message||'โหลดรายงานไม่สำเร็จ';
+  }
+}
+root.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-tab],button[data-more]');
+  if (!button) return;
+  if (button.hasAttribute('data-more')) {
+    visibleRows+=50;
+    draw('more');
+    return;
+  }
+  tab=button.dataset.tab;
+  visibleRows=50;
+  draw('tab');
+  urlState();
+});
+root.addEventListener('change',event=>{
+  if (event.target.id!=='traffic-metric') return;
+  metric=event.target.value;
+  draw('metric');
+  urlState();
+});
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  load(new URLSearchParams(new FormData(form)));
+});
+form.elements.namedItem('platform')?.addEventListener('change',event=>{
+  load(new URLSearchParams({platform:event.target.value}));
+});
+for (const [key,value] of params) {
+  const field=form.elements.namedItem(key);
+  if (field) field.value=value;
+}
+load(params);
