@@ -182,15 +182,25 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
     hit.replaceChildren(element('strong','trend-tip-date',title),...lines);
     if(key==='salesCents'&&channel===estimate&&compare) hit.append(element('small','','ยอดขายเป็นประมาณการ'));
     hit.hidden=false;
-    const frameBox=frame.getBoundingClientRect(), bounds=plot.getBoundingClientRect();
+    const bounds=plot.getBoundingClientRect();
+    const frameBox=frame.getBoundingClientRect();
     const anchor=bounds.left+bounds.width*x(selected)/1000;
-    const height=hit.offsetHeight, width=hit.offsetWidth;
     const point=bounds.top+bounds.height*y(row[key]??0)/200;
-    const bottom=document.documentElement.clientHeight;
-    const top=point-height-12>=8?point-height-12:point+height+12<=bottom-8?point+12:Math.max(8,bottom-height-8);
-    const left=Math.max(8,Math.min(anchor-width/2,document.documentElement.clientWidth-width-8));
-    hit.style.left=left-frameBox.left+'px';
-    hit.style.top=top-frameBox.top+'px';
+    hit.classList.remove('trend-tooltip-row');
+    const height=hit.offsetHeight,width=hit.offsetWidth,pad=8;
+    const leftEdge=Math.max(bounds.left,pad),rightEdge=Math.min(bounds.right,document.documentElement.clientWidth-pad);
+    const topEdge=Math.max(bounds.top,pad),bottomEdge=Math.min(bounds.bottom,document.documentElement.clientHeight-pad);
+    const room=rightEdge-leftEdge>=width+2*pad&&bottomEdge-topEdge>=height+2*pad;
+    if(!room||matchMedia('(max-width:759px)').matches){
+      hit.classList.add('trend-tooltip-row');
+    }else{
+      const left=anchor+12+width<=rightEdge-pad?anchor+12:
+        anchor-12-width>=leftEdge+pad?anchor-12-width:Math.min(rightEdge-width-pad,Math.max(leftEdge+pad,anchor-width/2));
+      const top=anchor>left&&anchor<left+width&&point+12+height<=bottomEdge-pad?point+12:
+        Math.min(bottomEdge-height-pad,Math.max(topEdge+pad,point-height/2));
+      hit.style.left=left-frameBox.left+'px';
+      hit.style.top=top-frameBox.top+'px';
+    }
     if(keyboard) announcement.textContent=[title,...lines.map(item=>[...item.children].slice(1).map(child=>child.textContent).join(' '))].join(' · ');
   }
   function metric(next){

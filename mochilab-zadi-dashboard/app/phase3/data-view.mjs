@@ -19,7 +19,7 @@ const marketingOriginal=job=>`<a class="job-link" href="/api/marketing-imports/$
 
 function marketingCard(item) {
   const {job,duplicate}=item;
-  const report='/marketing?'+new URLSearchParams({platform:job.platform,from:job.from,to:job.to});
+  const report='/growth/analytics?'+new URLSearchParams({platform:job.platform,from:job.from,to:job.to});
   return `<article class="upload-preview"><div class="preview-head"><div>${title(job)}
     <p class="meta">การตลาด · ${esc(job.platform)} · ${range(job)} · ${esc(job.basis)}</p></div>${mark(job,duplicate)}</div>
     <dl class="file-metrics"><div><dt>ยอดตามแพลตฟอร์ม</dt><dd>${esc(money(job.summary.gmvCents))}</dd></div>

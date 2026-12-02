@@ -1,23 +1,30 @@
 import {readFileSync} from 'node:fs';
+import {routes,section} from './routes.mjs';
+
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const css=read('polish.css');
-const navItems=[['/','ภาพรวม'],['/products','สินค้า'],['/channels','ช่องทาง'],['/marketing','การตลาด'],
-  ['/data','ข้อมูล'],['/orders','คำสั่งซื้อ'],['/settings','ตั้งค่า']];
-const direct=['/','/products','/channels','/orders'];
-const extra=['/data','/marketing','/settings'];
-const links=(paths,active,files)=>paths.map(([path,text])=>
-  files.has(path)?`<li><a href="${path}"${path===active?' aria-current="page"':''}>${text}</a></li>`:`<li><span aria-disabled="true">${text}</span></li>`).join('');
-const navigation=(mobile,active,files)=>{
-  const forPaths=paths=>paths.map(path=>navItems.find(row=>row[0]===path));
-  const more=`<li><details class="nav-more"${extra.includes(active)?' data-current="true"':''}><summary>เพิ่มเติม</summary><ul>${links(forPaths(extra),active,files)}</ul></details></li>`;
-  const items=mobile?links(forPaths(direct),active,files)+more:links(navItems,active,files);
-  return `<nav class="${mobile?'bottom-tabs':'top-tabs'}" aria-label="หน้ารายงาน"><ul class="tab-list">${items}</ul></nav>`;
+const groups={
+  insights:[['products','สินค้า'],['channels','ช่องทาง'],['orders','คำสั่งซื้อ']],
+  growth:[['campaigns','ปฏิทินแคมเปญ'],['marketing','วิเคราะห์แพลตฟอร์ม']],
+  manage:[['data','ข้อมูล'],['settings','ตั้งค่า']]
 };
-export function sharedPage(html,active,files){
+const link=([key,text,group],active)=>`<a href="${routes[key]}"${group?` data-section="${group}"`:''}${
+  group?group===section(active)?' aria-current="location"':'':routes[key]===active?' aria-current="page"':''}>${text}</a>`;
+const items=(rows,active)=>rows.map(row=>`<li>${link(row,active)}</li>`).join('');
+const navigation=(mobile,active)=>{
+  const rows=mobile?[['overview','ภาพรวม'],['orders','ออเดอร์'],['data','อัปโหลด'],['campaigns','แคมเปญ']]:
+    [['overview','ภาพรวม','overview'],['products','เจาะลึก','insights'],['compare','เปรียบเทียบ','compare'],['marketing','การตลาด &amp; แคมเปญ','growth']];
+  return `<nav class="${mobile?'bottom-tabs':'top-tabs'} zadi-nav" aria-label="หน้าหลัก"><ul class="tab-list">${items(rows,active)}</ul></nav>`;
+};
+export function sharedPage(html,active){
+  const group=section(active);
+  const sub=groups[group]?`<nav class="section-tabs zadi-nav" aria-label="หน้าในหมวด"><ul>${items(groups[group],active)}</ul></nav>`:'';
+  const manage=`<details class="manage-menu zadi-nav"${group==='manage'?' data-current="true"':''}><summary>จัดการ</summary><ul>${items(groups.manage,active)}</ul></details>`;
   return html.replace(/<header class="site-head shell">[\s\S]*?<\/header>/,
-    `<header class="site-head shell"><div class="wordmark">ZADI <small>&amp;</small> JO</div>${navigation(false,active,files)}</header>`)
-    .replace(/<nav class="bottom-tabs"[^>]*>[\s\S]*?<\/nav>/,navigation(true,active,files))
-    .replace('</head>',`<style>${css}</style></head>`)
-    .replace('</body>','<script type="module" src="/polish/controls.mjs"></script></body>');
+    `<header class="site-head shell"><a class="wordmark zadi-nav" href="/">ZADI <small>&amp;</small> JO</a>${navigation(false,active)}${manage}</header>`)
+    .replace(/<nav class="bottom-tabs"[^>]*>[\s\S]*?<\/nav>/,navigation(true,active))
+    .replace(/<main\b[^>]*>/,opening=>opening.replace('>',' data-section-page="'+group+'">')+sub)
+    .replace('</head>',`<style>${css}</style></head>`);
 }
-export const sharedFiles=new Map(['dates','trend-scale','trends','range-picker','delta','controls','money','categories'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+sharedFiles.set('/polish/empty-page.mjs',['text/javascript','export function mount() {}']);

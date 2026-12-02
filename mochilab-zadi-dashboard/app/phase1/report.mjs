@@ -160,7 +160,7 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
   }).sort((a,b)=>a.change-b.change);
   const period={from,to,channel};
   const previousPeriod=comparison==='previous'?{from:first,to:last}:null;
-  return {period,previousPeriod,
+  return {period,previousPeriod,hasSalesRows:current.length>0,hasPreviousSalesRows:prior.length>0,
     comparable:previousPeriod?(yield* comparableReads(period,previousPeriod,dayRows)):null,
     unitsPerOrder:totals.orders?ratio(sum(current.filter(row=>row.channel!==EVE_CHANNEL),'units'),totals.orders):null,
     rulesRevision:rules.revision,kpis:{current:totals,previous:comparison==='previous'?previous:null},target:null,

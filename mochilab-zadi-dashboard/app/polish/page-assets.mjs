@@ -2,14 +2,24 @@ import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {posix} from 'node:path';
 import {sharedPage} from './shell.mjs';
+import {routes} from './routes.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex').slice(0,16);
 const attribute=value=>value.replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[c]));
-const routes=['/','/products','/channels','/marketing','/data','/orders','/settings'];
-const readers=new Map([
-  ['/','/overview.js'],['/products','/analytics-page.mjs'],['/channels','/analytics-page.mjs'],
-  ['/marketing','/analytics-page.mjs'],['/data','/data-page.mjs'],['/orders','/operations.mjs'],['/settings','/operations.mjs']
-]);
+const readers={
+  overview:'/overview.js',products:'/analytics-page.mjs',channels:'/analytics-page.mjs',marketing:'/analytics-page.mjs',
+  data:'/data-page.mjs',orders:'/operations.mjs',settings:'/operations.mjs',
+  compare:'/polish/empty-page.mjs',campaigns:'/polish/empty-page.mjs'
+};
+const pending={
+  compare:['เปรียบเทียบ','เลือกสองช่วงเพื่อเทียบยอดขายและออเดอร์ได้ในรุ่นถัดไป'],
+  campaigns:['ปฏิทินแคมเปญ','รายการแคมเปญจะเปิดในรุ่นถัดไป']
+};
+function pendingPage(base,key){
+  const [title,description]=pending[key];
+  return base.replace(/<title>.*?<\/title>/,`<title>${title} · ZADI &amp; JO</title>`)
+    .replace(/<main\b[\s\S]*?<\/main>/,`<main class="shell pending-page" id="overview" tabindex="-1" data-page="${key}"><h1>${title}</h1><p class="report-empty">${description}</p></main>`);
+}
 const optionalIcons={
   '/icons/favicon.svg':['image/svg+xml','favicon.svg'],
   '/icons/favicon.png':['image/png','favicon.png'],
@@ -24,8 +34,11 @@ export function buildPageAssets(files) {
     assets.set('/polish/'+name+'.mjs',['text/javascript',readFileSync(new URL(name+'.mjs',import.meta.url),'utf8')]);
   }
   const pages=new Map();
-  for(const path of routes){
-    const html=sharedPage(files.get(path)[1].toString(),path,files);
+  for(const [key,path] of Object.entries(routes)){
+    const original=files.get(key==='overview'?'/':'/'+key)?.[1].toString();
+    const requiresDesktop=['products','channels','marketing','settings','compare'].includes(key);
+    const html=sharedPage(original??pendingPage(files.get('/')[1].toString(),key),path)
+      .replace('</main>',requiresDesktop?'<p class="phone-desktop-note report-empty">ดูบนคอมเพื่อใช้หน้านี้</p></main>':'</main>');
     const styles=[];
     const page=html.replace(/<style>([\s\S]*?)<\/style>/g,(_all,value)=>{styles.push(value);return '';})
       .replace(/<script type="module" src="[^"]+"><\/script>/g,'');
@@ -40,7 +53,7 @@ export function buildPageAssets(files) {
     const main=/<main\b[\s\S]*?<\/main>/.exec(page)?.[0];
     const skip=/<a class="skip-link" href="([^"]+)">([^<]+)<\/a>/.exec(page);
     if(!main||!skip) throw new Error('Missing shell markup for '+path);
-    pages.set(path,{page,main,skip,title:/<title>(.*?)<\/title>/.exec(page)[1],css});
+    pages.set(path,{page,main,skip,title:/<title>(.*?)<\/title>/.exec(page)[1],css,module:readers[key]});
   }
 
   for(const [path,[type,name]] of Object.entries(optionalIcons)){
@@ -64,7 +77,7 @@ export function buildPageAssets(files) {
     assets.has('/icons/apple-touch-icon.png')?'<link rel="apple-touch-icon" href="'+prefix+'/icons/apple-touch-icon.png">':''
   ].join('');
   const boot=[...pages].map(([path,p])=>'<template data-zadi-page="'+path+'" data-css="'+prefix+p.css+
-    '" data-module="'+prefix+readers.get(path)+'" data-title="'+attribute(p.title.replace(/&amp;/g,'&'))+
+    '" data-module="'+prefix+p.module+'" data-title="'+attribute(p.title.replace(/&amp;/g,'&'))+
     '" data-skip="'+attribute(p.skip[1])+'" data-skip-label="'+attribute(p.skip[2])+'">'+p.main+'</template>').join('');
   const documents=new Map([...pages].map(([path,p])=>[path,p.page
     .replace('</head>',heads+'<link rel="stylesheet" data-page-style href="'+prefix+p.css+'"></head>')

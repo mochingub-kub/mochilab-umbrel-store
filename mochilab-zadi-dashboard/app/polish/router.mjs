@@ -1,12 +1,13 @@
+import {routes,pageKeys,section} from './routes.mjs';
 import {enhanceControls} from './controls.mjs';
 import {request} from './api-client.mjs';
 import {mount as mountExports} from '../export-controls.mjs';
 
 const pages=new Map([...document.querySelectorAll('template[data-zadi-page]')]
   .map(template=>[template.dataset.zadiPage,template]));
-const navigation='.top-tabs a,.bottom-tabs a';
-const reports=new Set(['/','/products','/channels','/orders','/marketing']);
-const sales=new Set(['/','/products','/channels','/orders']);
+const navigation='.zadi-nav a';
+const sales=new Set([routes.overview,routes.products,routes.channels,routes.orders]);
+const reports=new Set([...sales,routes.marketing]);
 const remembered=new Map();
 const filters=new URLSearchParams();
 const existing=document.querySelector('link[data-page-style]');
@@ -42,7 +43,7 @@ function destination(path){
   if(start&&end&&(path!=='/'||length<=31)){
     target.set('from',start);
     target.set('to',end);
-    if(path==='/marketing'&&target.get('compare')==='calendar-month'&&
+    if(path===routes.marketing&&target.get('compare')==='calendar-month'&&
       (start!==remembered.get(path)?.get('from')||end!==remembered.get(path)?.get('to'))) target.delete('compare');
   }
   if(sales.has(path)&&filters.get('channel')) target.set('channel',filters.get('channel'));
@@ -60,10 +61,11 @@ function rememberLocation(){
 function prepareData(url){
   const path=url.pathname;
   if(reports.has(path)) {
-    return request('/api'+(path==='/'?'/overview':path)+url.search);
+    return request('/api/'+pageKeys.get(path)+url.search);
   }
-  if(path==='/settings') return request('/api/settings');
-  return Promise.all([request('/api/uploads'),request('/api/marketing-imports')]);
+  if(path===routes.settings) return request('/api/settings');
+  if(path===routes.data) return Promise.all([request('/api/uploads'),request('/api/marketing-imports')]);
+  return Promise.resolve();
 }
 
 function preparePage(page){
@@ -73,15 +75,13 @@ function preparePage(page){
 
 function highlight(path){
   for(const link of document.querySelectorAll(navigation)){
-    if(link.pathname===path) link.setAttribute('aria-current','page');
+    if(link.dataset.section===section(path)) link.setAttribute('aria-current','location');
+    else if(!link.dataset.section&&link.pathname===path) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  const more=document.querySelector('.nav-more');
-  if(more){
-    if(more.querySelector('[aria-current="page"]')) more.dataset.current='true';
-    else delete more.dataset.current;
-    more.open=false;
-  }
+  const manage=document.querySelector('.manage-menu');
+  manage.toggleAttribute('data-current',section(path)==='manage');
+  manage.open=false;
 }
 
 async function mount(main,module){
@@ -142,7 +142,7 @@ document.addEventListener('touchstart',prefetch,{passive:true});
 document.addEventListener('focusin',prefetch);
 document.addEventListener('click',event=>{
   const link=navLink(event);
-  const more=document.querySelector('.nav-more');
+  const more=document.querySelector('.manage-menu');
   if(more?.open&&!more.contains(event.target)) more.open=false;
   if(!enabled||!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
   event.preventDefault();
@@ -151,7 +151,7 @@ document.addEventListener('click',event=>{
   void navigate(destination(link.pathname));
 });
 document.addEventListener('keydown',event=>{
-  const more=document.querySelector('.nav-more');
+  const more=document.querySelector('.manage-menu');
   if(event.key==='Escape'&&more?.open){more.open=false;more.querySelector('summary').focus();}
 });
 addEventListener('popstate',()=>{

@@ -1,13 +1,14 @@
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';
-import {change,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
+import {change,changeClass,changeLabel,displayChange} from '../polish/delta.mjs';
 import {esc} from '../phase3/data-view.mjs';
 
 const numeral=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
 export const number=n=>n===null||n===undefined?'—':numeral.format(n);
 export {money};
-const percent=n=>n===null||n===undefined?'—':number(n*100)+'%';
+const formatPercent=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
+const percent=n=>n==null?'—':formatPercent.format(n);
 export const names={products:'สินค้า',channels:'ช่องทาง',marketing:'การตลาด'};
 export const tabs={channels:{performance:'ประสิทธิภาพ',basket:'ตะกร้า',monthly:'รายเดือน'},
   marketing:{channels:'ช่องทาง',products:'สินค้า',traffic:'แหล่งเข้าชม'}};
@@ -19,15 +20,10 @@ const shortMonth=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'UTC'})
 const empty='ยังไม่มีข้อมูลในช่วงนี้';
 const productTypes={Single:'สินค้าปกติ',Bundle:'ชุดสินค้า',Gift:'ของแถม',Tester:'สินค้าทดลอง',Unverified:'ยังไม่ยืนยัน'};
 const deltaMarkup=ratio=>`<span class="${changeClass(ratio)}">${h(changeLabel(ratio))}</span>`;
-function comparableMetric(label,key,data,format=number) {
-  const scope=data.comparable;
-  return [label,data.summary[key],scope?scope.previous?.[key]:data.comparison?.[key],format,
-    scope?scope.current?.[key]:data.summary[key],comparisonScopeNote(scope)];
-}
 const metrics=values=>`<div class="detail-metrics">${values.map(([label,value,before,format=number,deltaNow=value,note,showChange=true,priorLabel='ช่วงก่อน'])=>{
   const ratio=showChange?displayChange(deltaNow,before,{money:format===money}):null;
   const base=before===null||before===undefined?'ไม่มีข้อมูลเทียบช่วงก่อน':
-    (showChange&&ratio===null?'คงที่ · ':'')+'จาก '+format(before)+' '+priorLabel;
+    (showChange&&ratio===null&&deltaNow===before?'คงที่ · ':'')+'จาก '+format(before)+' '+priorLabel;
   return `<article class="panel detail-kpi"><h2>${h(label)}</h2><strong class="number">${h(format(value))}</strong>
     <p class="meta">${ratio===null?'':deltaMarkup(ratio)}<span class="kpi-baseline">${h(base)}</span>${note?`<span class="kpi-scope">${h(note)}</span>`:''}</p></article>`;
 }).join('')}</div>`;
@@ -40,7 +36,6 @@ const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirst
   });
   return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
-const trendPanel=(title,trend)=>trend?.rows.length?`<section class="panel detail-panel detail-chart" data-trend-chart><div class="panel-head"><h2>${title}</h2></div><div class="trend-body"></div></section>`:'';
 const panel=(title,body)=>`<section class="panel detail-panel"><h2>${h(title)}</h2>${body}</section>`;
 const options=(entries,current)=>Object.entries(entries).map(([key,name])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(name)}</option>`).join('');
 export function controls(page,period={}) {
@@ -58,7 +53,7 @@ function tabBar(page,active) {
     `<button type="button" data-tab="${key}" aria-pressed="${key===active}">${name}</button>`).join('')}</nav>`;
 }
 function productView(data,limit,settingsAvailable) {
-  const {summary,comparison,products,categoryRollups=[],trend}=data;
+  const {products,categoryRollups=[]}=data;
   const hasCategories=products.some(product=>Boolean(product.category));
   const chart=table(['สินค้า / SKU',...(hasCategories?['หมวดหมู่']:[]),'ประเภท','ชิ้น','ชิ้นช่วงก่อน','ยอดขาย','ยอดช่วงก่อน','เปลี่ยนแปลง'],
     products.map(p=>[p.product+' · '+p.sku,...(hasCategories?[categoryLabel(p.category)+(p.mixedCategory?' · ชุดผสม':'')]:[]),
@@ -67,16 +62,13 @@ function productView(data,limit,settingsAvailable) {
   const categoryPanel=hasCategories?panel('ยอดขายตามหมวดหมู่',table(['หมวดหมู่','ยอดขาย','ชิ้น'],categoryRollups.map(row=>
     [categoryLabel(row.category),row.salesCents,number(row.units)]),'ยอดขายตามหมวดหมู่',{moneyColumns:[1]})):'';
   const categoryLink=!hasCategories&&products.length>0&&settingsAvailable?
-    '<p class="category-settings"><a href="/settings">ตั้งหมวด</a></p>':'';
-  return metrics([comparableMetric('ยอดขายสินค้า','salesCents',data,money),
-    comparableMetric('ชิ้นที่ขาย','units',data),['SKU ที่มียอด',summary.skus,comparison.skus]])+
-    (summary.units===0&&summary.salesCents===0?'<p class="notice">ไม่มียอดขายในช่วงนี้</p>':'')+
-    trendPanel(trend?.unit==='month'?'แนวโน้มสินค้ารายเดือน':'แนวโน้มสินค้ารายวัน',trend)+
+    '<p class="category-settings"><a href="/manage/settings">ตั้งหมวด</a></p>':'';
+  return (products.length?'':'<p class="report-empty">ยังไม่มีข้อมูลสินค้าในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>')+
     categoryPanel+categoryLink+
     `<div class="desktop-detail">${panel('ยอดขายรายสินค้า','<p class="meta">เทียบกับช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน</p>'+chart)}</div>`;
 }
 function channelView(data,tab) {
-  const {summary,comparison={},channels,baskets,monthly,trend,zeroValue=[]}=data;
+  const {summary,channels,baskets,monthly,zeroValue=[]}=data;
   let body;
   if (tab==='basket') body=panel('มูลค่าต่อออเดอร์',table(['ช่วงมูลค่า','ออเดอร์','ยอดขาย','สัดส่วนออเดอร์','สัดส่วนยอด'],
     baskets.map(b=>[b.label,number(b.orders),b.salesCents,percent(b.orderShare),percent(b.salesShare)]),'ช่วงมูลค่าตะกร้า',{moneyColumns:[2]}));
@@ -84,20 +76,15 @@ function channelView(data,tab) {
     monthly.map(r=>[r.date.slice(5)+'/'+(Number(r.date.slice(0,4))+543),r.salesCents,number(r.orders),number(r.units),
       ...channels.map(c=>r.channels[c.channel]??0)]),'ยอดขายรายเดือน',{moneyColumns:[1,...channels.map((_,i)=>i+4)]}));
   else body=panel('ประสิทธิภาพแต่ละช่องทาง',table(['ช่องทาง','ยอดขาย','ออเดอร์','ชิ้น','เฉลี่ย/ออเดอร์','มัธยฐาน','ชิ้น/ออเดอร์','สัดส่วนยอด'],
-    channels.map(r=>[[channelLabel(r.channel),r.note],r.salesCents,number(r.note?null:r.orders),number(r.units),r.aovCents,
-      r.medianCents,number(r.unitsPerOrder),percent(r.contribution)]),'ประสิทธิภาพช่องทาง',{moneyColumns:[1,4,5],
+    channels.map(r=>[[channelLabel(r.channel),r.note],r.salesCents,number(r.note?null:r.orders),number(r.units),r.orders?r.aovCents:null,
+      r.orders?r.medianCents:null,number(r.orders?r.unitsPerOrder:null),percent(summary.salesCents?r.contribution:null)]),'ประสิทธิภาพช่องทาง',{moneyColumns:[1,4,5],
       formatFirstCell:([name,note])=>h(name)+(note?`<small class="channel-source-note">${h(note)}</small>`:'')}));
   const sampleNotes=zeroValue.filter(row=>row.samples||row.freeGiftLines).map(row=>
     `<p class="meta">${h(channelLabel(row.channel))} · ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์ · ของแถม ${number(row.freeGiftLines)} บรรทัด</p>`).join('');
   const sourceNote=channels.find(row=>row.note)?.note;
   const estimateNote=sourceNote?`<p class="meta">${h(sourceNote)} · ค่าเฉลี่ยต่อออเดอร์ใช้เฉพาะออเดอร์จริง</p>`:'';
-  return metrics([comparableMetric('ยอดขาย','salesCents',data,money),['ออเดอร์',summary.orders,comparison.orders],
-    comparableMetric('ชิ้นที่ขาย','units',data),
-    ['เฉลี่ย/ออเดอร์',data.period?.channel==='EVE AND BOY'?null:summary.aovCents,comparison.aovCents,money],
-    ['มัธยฐานออเดอร์',data.period?.channel==='EVE AND BOY'?null:summary.medianCents,comparison.medianCents,money]])+
-    (estimateNote||sampleNotes?`<div class="channel-context">${estimateNote+sampleNotes}</div>`:'')+
-    (summary.units===0&&summary.salesCents===0?'<p class="notice">ไม่มียอดขายในช่วงนี้</p>':'')+
-    trendPanel(trend.unit==='month'?'แนวโน้มรายเดือน':'แนวโน้มรายวัน',trend)+
+  return (estimateNote||sampleNotes?`<div class="channel-context">${estimateNote+sampleNotes}</div>`:'')+
+    (summary.units===0&&summary.salesCents===0?'<p class="report-empty">ยังไม่มีข้อมูลยอดขายในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>':'')+
     panel('ยอดขายตามช่องทาง','<div class="contribution" data-contribution></div>')+`<div class="desktop-detail">${tabBar('channels',tab)}${body}</div>`;
 }
 function marketing(data,tab,metric,limit) {

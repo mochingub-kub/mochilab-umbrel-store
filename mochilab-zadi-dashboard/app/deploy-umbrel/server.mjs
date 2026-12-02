@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {sharedFiles} from '../polish/shell.mjs';
+import {aliases} from '../polish/routes.mjs';
 import {buildPageAssets} from '../polish/page-assets.mjs';
 import {Store} from '../phase1/store.mjs';
 import {overview,lengthOf,rangeSummary} from '../phase1/report.mjs';
@@ -73,6 +74,7 @@ export function startProductionServer(env=process.env) {
         const [type,content]=versioned.get(url.pathname);
         return reply(res,200,type,content,{'Cache-Control':'private, max-age=31536000, immutable'});
       }
+      if(aliases.has(url.pathname)) return reply(res,308,'text/plain','',{Location:aliases.get(url.pathname)+url.search});
       if(documents.has(url.pathname)) return reply(res,200,'text/html',documents.get(url.pathname),{
         'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; frame-ancestors 'none'"
       });
