@@ -223,7 +223,8 @@ test('Marketing compares calendar months, returns partial baselines, and keeps c
   for (const [month,range,value] of [
     ['oct','01/10/2026 – 25/10/2026',20],
     ['nov','01/11/2026 – 30/11/2026',80],
-    ['dec','01/12/2026 – 31/12/2026',90]
+    ['dec','01/12/2026 – 31/12/2026',90],
+    ['jan','01/01/2027 – 02/01/2027',10]
   ]) {
     const {data}=await stage(month+'.xlsx',tiktok(range,value));
     assert.equal((await confirm(data.job.id)).status,200);
@@ -245,9 +246,10 @@ test('Marketing compares calendar months, returns partial baselines, and keeps c
 
   const december=await get('2026-12-01','2026-12-31');
   assert.equal(december.comparison.gmvCents,8000);
-  const monthToDate=await get('2026-12-01','2026-12-02','calendar-month');
-  assert.equal(monthToDate.previous.from,'2026-11-01');
-  assert.equal(monthToDate.previousSummary.gmvCents,8000);
+  const monthToDate=await get('2027-01-01','2027-01-02','calendar-month');
+  assert.equal(monthToDate.coverage.missingDays,0);
+  assert.equal(monthToDate.previous.from,'2026-12-01');
+  assert.equal(monthToDate.previousSummary.gmvCents,9000);
   assert.equal(monthToDate.comparison,null);
   const custom=await get('2026-12-01','2026-12-02');
   assert.equal(custom.calendarComparison,false);

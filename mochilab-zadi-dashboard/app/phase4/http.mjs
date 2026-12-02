@@ -44,16 +44,16 @@ export function analyticsRoute(db,marketing) {
           if(page!=='marketing') return (page==='products'?productsReport:channelsReport)(db,salesPeriod(db,url));
           const current=marketing.report(url),priorUrl=new URL(url);
           const {from,to}=current.period;
-          const nextDay=new Date(Date.parse(to)+86400000);
+          const monthEnd=new Date(Date.parse(to)+86400000).getUTCDate()===1;
           const calendarComparison=from.endsWith('-01')&&from.slice(0,7)===to.slice(0,7)&&
-            (nextDay.getUTCDate()===1||url.searchParams.get('compare')==='calendar-month');
+            (monthEnd||url.searchParams.get('compare')==='calendar-month');
           const previous=precedingPeriod(current.period);
           if (calendarComparison) previous.from=previous.to.slice(0,7)+'-01';
           priorUrl.search=new URLSearchParams(previous);
           let old;
           try { old=marketing.report(priorUrl); }
           catch(error) { if(!(error instanceof MarketingError)) throw error; }
-          const comparable=old&&current.coverage.missingDays===0&&old.coverage.missingDays===0&&
+          const comparable=old&&(!calendarComparison||monthEnd)&&current.coverage.missingDays===0&&old.coverage.missingDays===0&&
             current.ordersBasis===old.ordersBasis&&current.gmvBasis===old.gmvBasis;
           return {...current,previous,calendarComparison,comparison:comparable?old.summary:null,
             previousSummary:old?.summary??null,previousCoveredDays:old?.coverage.coveredDays??null,
