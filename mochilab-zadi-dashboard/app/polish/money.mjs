@@ -6,6 +6,6 @@ export function moneyFormatter({decimals=2,symbol=true}={}){
 
 export const money=moneyFormatter();
 
-export function moneyColumn(values,{symbol=true}={}){
-  return moneyFormatter({decimals:values.some(value=>Number.isFinite(value)&&value%100!==0)?2:0,symbol});
+export function moneyColumn(_values,{symbol=true}={}){
+  return moneyFormatter({symbol});
 }

@@ -102,17 +102,26 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   }
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
 
-  for (const path of ['/', '/products', '/channels', '/marketing', '/data', '/orders', '/settings',
+  for (const path of ['/', '/insights/products', '/insights/channels', '/growth/analytics', '/manage/data',
+    '/insights/orders', '/manage/settings', '/compare', '/growth/campaigns',
     '/overview.js', '/analytics-view.mjs', '/data-page.mjs', '/operations.mjs',
     '/polish/controls.mjs', '/api/settings', '/api/uploads', '/api/exports/orders.xlsx?from=2026-11-01&to=2026-11-29']) {
     const response = await call(path, owner);
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
   }
+  for(const [old,next] of Object.entries({products:'/insights/products',channels:'/insights/channels',orders:'/insights/orders',
+    marketing:'/growth/analytics',data:'/manage/data',settings:'/manage/settings'})){
+    const query='?from=2026-11-01&to=2026-11-29&tab=monthly&platform=Shopee';
+    const redirect=await call('/'+old+query,owner);
+    assert.equal(redirect.status,308);
+    assert.equal(redirect.headers.get('location'),next+query);
+    assert.equal((await call('/'+old+query)).status,403);
+  }
   const html=await call('/',owner);
   assert.equal(html.headers.get('cache-control'),'private, no-store');
   const document=await html.text();
-  assert.equal((document.match(/<template data-zadi-page=/g)??[]).length,7);
+  assert.equal((document.match(/<template data-zadi-page=/g)??[]).length,9);
   const css=document.match(/data-page-style href="([^"]+)"/)[1];
   const router=document.match(/src="([^"]+\/router\.mjs)"/)[1];
   const manifest=document.match(/href="([^"]+\/site\.webmanifest)"/)[1];

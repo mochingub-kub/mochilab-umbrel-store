@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.2.0"
+version: "0.3.0"
 port: 18083
 storage:
   dataRoot: data
@@ -28,8 +28,8 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ใช้กราฟเส้นสำหรับยอดขายและออเดอร์ เลือกดูแต่ละช่องทางและช่วงก่อนหน้าได้
-  แสดงรายละเอียดครบเมื่อชี้ แตะ หรือใช้ลูกศรบนกราฟ
-  เพิ่มกราฟสัดส่วนยอดขายตามช่องทาง และระบุยอดประมาณการของ EVE AND BOY
-  เลือกวันเริ่มและวันสิ้นสุดจากปฏิทิน พ.ศ. เดียว พร้อมช่วงวันที่สำเร็จรูป
-  เพิ่มตัวชี้วัดจำนวนชิ้นต่อออเดอร์จริงในหน้าภาพรวม
+  จัดเมนูใหม่เป็นภาพรวม เจาะลึก เปรียบเทียบ การตลาดและแคมเปญ พร้อมเมนูจัดการ
+  จัดขนาดตัวกรองให้เสมอกันและแสดงช่วงวันที่ก่อนตัวเลขบนมือถือ
+  รายละเอียดกราฟอยู่ในพื้นที่กราฟหรือด้านล่างโดยเว้นปุ่มและคำอธิบายเส้น
+  แสดงขีดเมื่อคำนวณค่าไม่ได้ และเปิดให้ตรวจและยืนยันไฟล์บนมือถือ
+  ลิงก์เดิมพาไปยังหน้าที่เกี่ยวข้องพร้อมพารามิเตอร์ตัวกรอง

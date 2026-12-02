@@ -1,5 +1,5 @@
 import {request} from '/polish/api-client.mjs';
-import {drawTrend,drawContribution} from '/polish/trends.mjs';
+import {drawContribution} from '/polish/trends.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 
 export function mount(main,signal) {
@@ -18,10 +18,8 @@ export function mount(main,signal) {
   function draw(focus) {
     if (!data) return;
     const notes=root.querySelector('details')?.open;
-    const settingsAvailable=Boolean(document.querySelector('.top-tabs a[href="/settings"]'));
+    const settingsAvailable=true;
     root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable);
-    const chart=root.querySelector('[data-trend-chart]');
-    if(chart) drawTrend(chart,data.trend.rows,{compare:!!data.comparison,monthly:data.trend.unit==='month',channel:data.period.channel});
     if(page==='channels') drawContribution(root.querySelector('[data-contribution]'),data.channels);
     if (notes && root.querySelector('details')) root.querySelector('details').open=true;
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();

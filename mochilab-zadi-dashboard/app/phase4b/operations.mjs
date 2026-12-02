@@ -84,14 +84,14 @@ export function mount(main,signal) {
         exportLink.removeAttribute('aria-disabled');
         const browserQuery=new URLSearchParams(current);
         if(page>1) browserQuery.set('page',page);
-        history.replaceState(history.state,'','/orders?'+browserQuery);
+        history.replaceState(history.state,'',location.pathname+'?'+browserQuery);
         form.dataset.appliedPeriod=current.toString();
         form.dispatchEvent(new CustomEvent('zadi:period',{detail:period}));
-        const salesMoney=moneyFormatter({decimals:result.fractionalSales?2:0,symbol:false});
+        const salesMoney=moneyFormatter({decimals:2,symbol:false});
         rows.innerHTML=result.orders.map(o=>`<tr><td><button class="order-link" data-order="${escaped(o.id.map(encodeURIComponent).join('/'))}">${escaped(o.orderId)}</button>${o.orderType?`<small class="channel-source-note">${escaped(orderTypes[o.orderType])}</small>`:''}</td>
           <td class="phone-hide-order">${date(o.date)}</td><td>${escaped(o.channel)}</td><td class="phone-hide-order">${statusPill(o.status||o.canonical)}</td>
           <td class="number">${salesMoney(o.salesCents)}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบออเดอร์ ลองเปลี่ยนตัวกรองหรือช่วงวันที่</td></tr>';
-        counter.textContent=total.toLocaleString('th-TH')+' ออเดอร์';
+        counter.textContent=total.toLocaleString('th-TH')+' รายการที่พบ';
         const last=Math.max(1,Math.ceil(total/pageSize));
         pager.innerHTML=(page>1?button('ก่อนหน้า',`data-page="${page-1}"`):'')+
           (last>1?`<span>หน้า ${page} / ${last}</span>`:'')+(page<last?button('ถัดไป',`data-page="${page+1}"`):'');

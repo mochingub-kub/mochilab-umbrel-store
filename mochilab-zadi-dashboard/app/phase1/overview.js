@@ -1,3 +1,4 @@
+import {routes} from '../polish/routes.mjs';
 import {request} from './polish/api-client.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {change as delta,changeClass,changeLabel,comparisonScopeNote,displayChange} from '../polish/delta.mjs';
@@ -22,19 +23,21 @@ export function mount(main,signal) {
   }
 
   function render(data) {
-    const prior=data.kpis.previous;
+    const prior=data.hasPreviousSalesRows?data.kpis.previous:null;
     const estimateNote=data.channels.find(item=>item.note)?.note;
     main.querySelector('.definitions').textContent=estimateNote
       ? `* ยอดเฉลี่ยต่อออเดอร์ใช้เฉพาะยอดที่มีออเดอร์จริง · ${estimateNote}`
       : '* ยอดเฉลี่ยต่อออเดอร์ = ยอดขาย ÷ ออเดอร์ · ยอดขายสินค้าหลังส่วนลดร้าน · ยังไม่ได้ตั้งเป้ารายเดือน';
+    const coverage=main.querySelector('[data-sales-state]');
+    coverage.hidden=data.hasSalesRows;
     const keys=['salesCents','orders','aovCents','units'];
     main.querySelectorAll('.metric:not(:has([data-units-per-order]))').forEach((metric,i)=>{
-      const key=keys[i], format=i%2===0?money:val=>integer.format(val);
-      const noOrderData=i===2&&data.period.channel==='EVE AND BOY';
-      const now=noOrderData?null:data.kpis.current[key];
+      const key=keys[i], format=i%2===0?money:val=>val==null?'—':integer.format(val);
+      const noOrderData=(i===1&&data.period.channel==='EVE AND BOY')||(i===2&&!data.kpis.current.orders);
+      const now=noOrderData||!data.hasSalesRows?null:data.kpis.current[key];
       const scope=(key==='salesCents'||key==='units')?data.comparable:null;
       const deltaNow=scope?scope.current?.[key]:now;
-      const before=scope?scope.previous?.[key]:prior?.[key];
+      const before=!prior||(i===2&&!prior.orders)?null:scope?scope.previous?.[key]:prior[key];
       const value=metric.querySelector('.metric-value');
       value.replaceChildren();
       const chunks=format(now).split(',');
@@ -44,22 +47,25 @@ export function mount(main,signal) {
       });
       const foot=metric.querySelector('.metric-foot');
       foot.replaceChildren();
-      if(before!=null&&!noOrderData) {
+      if(before!=null&&now!=null) {
         const ratio=displayChange(deltaNow,before,{money:i%2===0});
         if(ratio!==null) foot.append(deltaNode(ratio));
-        foot.append(make('span',`${ratio===null?'คงที่ · ':''}จาก ${format(before)} ช่วงก่อน`,'comparison kpi-baseline'));
+        foot.append(make('span',`${ratio===null&&deltaNow===before?'คงที่ · ':''}จาก ${format(before)} ช่วงก่อน`,'comparison kpi-baseline'));
       }
-      const scopeNote=comparisonScopeNote(scope);
-      if(scopeNote) foot.append(make('span',scopeNote,'kpi-scope'));
     });
+    const scopeNote=comparisonScopeNote(data.comparable);
+    const scope=main.querySelector('[data-sales-scope]');
+    scope.textContent=scopeNote??'';
+    scope.hidden=!scopeNote;
     const units=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
     main.querySelector('[data-units-per-order]').textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);
-    drawTrend(main.querySelector('[data-trend-chart]'),data.daily,{compare:!!data.previousPeriod,channel:data.period.channel});
+    const trend=main.querySelector('[data-trend-chart]');
+    trend.hidden=!data.hasSalesRows;
+    if(data.hasSalesRows) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel});
     drawContribution(main.querySelector('[data-contribution]'),data.channels);
     const {pendingReturns,unknownSkuIssues,missingZortMatches,channelDrops,channelDropThreshold}=data.attention;
     const period=new URLSearchParams(data.period);
-    const active=path=>document.querySelector(`.site-head a[href="${path}"]`)!==null;
-    const orders=check=>active('/orders')?'/orders?'+new URLSearchParams({...data.period,check}):null;
+    const orders=check=>routes.orders+'?'+new URLSearchParams({...data.period,check});
     const attention=[
       ['รายการคืนสินค้ารอตรวจ',pendingReturns,'รายการ','returns'],
       ['รายการที่ไม่พบ SKU',unknownSkuIssues,'รายการ','sku'],
@@ -67,7 +73,7 @@ export function mount(main,signal) {
     ].filter(([,count])=>count>0).map(([title,count,unit,check])=>[title,`${integer.format(count)} ${unit}`,orders(check)]);
     for (const item of channelDrops){
       period.set('channel',item.channel);
-      attention.push([`${channelLabel(item.channel)} ลดเกิน ${percent.format(channelDropThreshold)}`,percent.format(item.change),active('/channels')?'/channels?'+period:null]);
+      attention.push([`${channelLabel(item.channel)} ลดเกิน ${percent.format(channelDropThreshold)}`,percent.format(item.change),routes.channels+'?'+period]);
     }
     if (!attention.length) attention.push(['ไม่มีรายการรอตรวจ','']);
     main.querySelector('.attention-list').replaceChildren(...attention.map(([title,value,link])=>{

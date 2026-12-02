@@ -62,7 +62,11 @@ export function installRange(form,{presets,presetRange,today,signal,order}){
   error.setAttribute('role','status');
   footer.append(cancel,submit);
   panel.append(choices,nav,calendars,error,footer);
-  form.prepend(trigger);
+  const field=word('div','range-field');
+  const caption=word('span','filter-label','ช่วงวันที่');
+  caption.id='report-range-label';
+  field.append(caption,trigger);
+  form.prepend(field);
   if(order) form.querySelector('.order-fields').before(panel);
   else form.append(panel);
 
