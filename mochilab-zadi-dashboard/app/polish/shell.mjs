@@ -26,5 +26,5 @@ export function sharedPage(html,active){
     .replace(/<main\b[^>]*>/,opening=>opening.replace('>',' data-section-page="'+group+'">')+sub)
     .replace('</head>',`<style>${css}</style></head>`);
 }
-export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown','drilldown','compare-presets'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
 sharedFiles.set('/polish/channel-options.mjs',['text/javascript',read('../review-20261112/test-source/lib/channels.mjs')]);

@@ -105,8 +105,10 @@ export function mount(main,signal) {
   const dates=form.querySelector('[data-campaign-dates]');
   dates.prepend(form.querySelector('.range-field'));
   dates.append(form.querySelector('.range-panel'));
-  let month=new URLSearchParams(location.search).get('month')??today().slice(0,7);
-  channel.value=new URLSearchParams(location.search).get('channel')??'all';
+  const locationParams=new URLSearchParams(location.search);
+  let month=locationParams.get('month')??today().slice(0,7);
+  let requested=locationParams.get('campaign');
+  channel.value=locationParams.get('channel')??'all';
   if(!channel.value) channel.value='all';
   let data,active,editing,selected=new Set(),catalog,sequence=0,selectedRun=0;
 
@@ -124,8 +126,14 @@ export function mount(main,signal) {
       heading.textContent=monthTitle.format(date(month+'-01'));
       calendar.innerHTML=monthGrid(data);
       list.innerHTML=listView(data.items,data.today);
-      history.replaceState(history.state,'',location.pathname+'?'+new URLSearchParams({month,channel:channel.value}));
+      const target=data.items.find(item=>item.id===requested);
+      requested=null;
+      history.replaceState(history.state,'',location.pathname+'?'+new URLSearchParams({
+        month,channel:channel.value,...(target?{campaign:target.id}:{})
+      }));
       status.textContent='';
+      if(target&&desktop.matches) await choose(target.id);
+      if(target&&!desktop.matches) list.querySelector('[data-campaign="'+target.id+'"]')?.scrollIntoView();
     }catch(error){
       if(!signal.aborted&&id===sequence) {calendar.replaceChildren();list.replaceChildren();status.textContent=error.message;}
     }

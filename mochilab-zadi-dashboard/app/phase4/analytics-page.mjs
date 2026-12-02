@@ -1,3 +1,4 @@
+import {mountProductDetail} from './product-page.mjs';
 import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
@@ -10,6 +11,8 @@ export function mount(main,signal) {
   const form=main.querySelector('#detail-filters');
   const params=new URLSearchParams(location.search);
   const defaults={marketing:'channels'};
+  const product=main.querySelector('[data-product-detail]');
+  const sku=page==='products'?params.get('sku'):null;
   let tab=Object.hasOwn(tabs[page]??{},params.get('tab'))?params.get('tab'):defaults[page];
   const oldTab=page==='channels'&&params.get('tab');
   const legacySection={performance:'channel-performance',basket:'channel-basket',monthly:'channel-monthly'}[oldTab];
@@ -32,6 +35,7 @@ export function mount(main,signal) {
     if (!data) return;
     const query=new URLSearchParams(data.period);
     if (tab) query.set('tab',tab);
+    if(sku) query.set('sku',sku);
     if (page==='marketing') {
       query.set('metric',metric);
       if (monthPreset) query.set('compare','calendar-month');
@@ -56,6 +60,7 @@ export function mount(main,signal) {
       form.dataset.appliedPeriod=new URLSearchParams(data.period).toString();
       form.dispatchEvent(new CustomEvent('zadi:period',{detail:data.period}));
       status.textContent='';
+      if(product) await mountProductDetail(product,data.period,sku,()=>!signal.aborted&&run===sequence);
     } catch (error) {
       if (signal.aborted||run!==sequence) return;
       data=null;

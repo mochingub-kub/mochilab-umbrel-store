@@ -102,6 +102,9 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
   }
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
   assert.equal((await call('/api/campaigns')).status,403);
+  assert.equal((await call('/api/product-detail?sku=ITEM-01')).status,403);
+  assert.equal((await call('/api/overview-context')).status,403);
+  assert.equal((await call('/api/overview-context',owner)).headers.get('cache-control'),'private, no-store');
 
   for (const path of ['/', '/insights/products', '/insights/channels', '/growth/analytics', '/manage/data',
     '/insights/orders', '/manage/settings', '/compare', '/growth/campaigns',
@@ -366,6 +369,15 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal(second.status,201);
   const list=await (await call('?month=2026-11&channel=Shopee')).json();
   assert.equal(list.items.length,2);
+  const context=async channel=>{
+    const response=await fetch(local+'/api/overview-context?from=2026-11-01&to=2026-11-30&channel='+channel);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await context('Shopee')).campaigns.length,2);
+  assert.deepEqual((await context('Facebook')).freshness,[]);
+  assert.deepEqual((await context('Shopee')).freshness,[{channel:'Shopee',day:'2026-11-02',daysBehind:28}]);
+  assert.equal((await context('TikTok')).campaigns.length,0);
   assert.equal((await call('','POST',{...sample,channel:'Facebook',name:'แคมเปญ Facebook'})).status,201);
   const combined=await (await call('?month=2026-11&channel=TikTok,Shopee')).json();
   assert.equal(combined.channel,'Shopee,TikTok');
@@ -381,6 +393,7 @@ test('campaigns preserve SKU selections, reject stale edits, and expose scoped p
   assert.equal((await changed.json()).revision,2);
   assert.equal((await call('/'+id,'PUT',{...sample,revision})).status,409);
   assert.equal((await call('/'+id+'/archive','POST',{revision:2})).status,200);
+  assert.ok(!(await context('Shopee')).campaigns.some(row=>row.id===id));
   assert.equal((await (await call('?month=2026-11&channel=Shopee')).json()).items.length,1);
 });
 
@@ -405,9 +418,9 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   await wait(app.server);
   t.after(async()=>{await app.close();rmSync(dir,{force:true,recursive:true});});
   const query=new URLSearchParams({from:'2026-11-02',to:'2026-11-02'});
-  const get=(path,channel)=>fetch(origin(app.server)+'/api/'+path+'?'+new URLSearchParams({...Object.fromEntries(query),channel}));
-  async function report(path,scope) {
-    const response=await get(path,scope);
+  const get=(path,channel,extra={})=>fetch(origin(app.server)+'/api/'+path+'?'+new URLSearchParams({...Object.fromEntries(query),channel,...extra}));
+  async function report(path,scope,extra) {
+    const response=await get(path,scope,extra);
     assert.equal(response.status,200,path);
     return response.json();
   }
@@ -431,6 +444,11 @@ test('two- and three-channel scopes add sales, orders and units across report ro
       assert.equal((await get(path,'Shopee,unknown')).status,400);
     }
   }
+  const productResponse=await get('product-detail','Shopee,TikTok');
+  assert.equal(productResponse.status,400);
+  const product=await report('product-detail','Shopee,TikTok',{sku:'ITEM-01'});
+  assert.equal(product.daily[0].salesCents,3500);
+  assert.deepEqual(product.channels.map(row=>row.channel),['TikTok','Shopee']);
   const XLSX=await load('node_modules/xlsx/xlsx.mjs');
   for(const file of ['orders','sales']){
     const response=await get('exports/'+file+'.xlsx','Shopee,TikTok');
@@ -448,4 +466,43 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,Facebook'),await report('overview','all'));
   const legacy=await fetch(origin(app.server)+'/orders?channel=Shopee%2CTikTok',{redirect:'manual'});
   assert.equal(legacy.headers.get('location'),'/insights/orders?channel=Shopee%2CTikTok');
+});
+
+test('comparison presets align Bangkok month-to-date and clamp last-year leap days',async()=>{
+  const {monthPair,yearPair}=await load('polish/compare-presets.mjs');
+  assert.deepEqual(monthPair('2026-03-31'),{
+    a:{from:'2026-02-01',to:'2026-02-28'},b:{from:'2026-03-01',to:'2026-03-31'}
+  });
+  assert.deepEqual(monthPair('2026-01-04'),{
+    a:{from:'2025-12-01',to:'2025-12-04'},b:{from:'2026-01-01',to:'2026-01-04'}
+  });
+  assert.deepEqual(yearPair({from:'2024-02-29',to:'2024-03-05'}),{
+    a:{from:'2023-02-28',to:'2023-03-05'},b:{from:'2024-02-29',to:'2024-03-05'}
+  });
+});
+
+test('freshness respects the selected range, recent selling history and its end date',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zadi-freshness-'));
+  const store=new Store(join(dir,'freshness.sqlite'));
+  t.after(()=>{store.db.close();rmSync(dir,{recursive:true,force:true});});
+  const day=store.db.prepare(`INSERT INTO sales_day_channel(day,channel,sales,orders,units,reported,gross,cancelled,commercial,issues,returns,unknown_sku,missing_zort,baskets,qa)
+    VALUES(?,?,?,0,0,1,1,0,0,0,0,0,0,'[]','{}')`);
+  for(const row of [
+    ['2026-09-01','Thaimart',100],['2026-09-02','Facebook',100],['2026-09-25','Lazada',0],
+    ['2026-11-10','Other',0],['2026-11-27','Shopee',100],['2026-12-01','Shopee',100]
+  ]) day.run(...row);
+  const {overviewContext}=await load('phase4/drilldown.mjs');
+  const report=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30'));
+  assert.deepEqual(report.freshness,[
+    {channel:'Shopee',day:'2026-11-27',daysBehind:3},
+    {channel:'Facebook',day:'2026-09-02',daysBehind:89},
+    {channel:'Other',day:'2026-11-10',daysBehind:20}
+  ]);
+
+  const batch=store.db.prepare("INSERT INTO import_batches(sha256,source,filename) VALUES('eve-coverage','eve','fixture.xlsx')").run().lastInsertRowid;
+  store.db.prepare(`INSERT INTO source_orders(source,channel,order_id,day,batch,metadata)
+    VALUES('eve','EVE AND BOY','FIXTURE','2026-11-28',?,?)`)
+    .run(batch,JSON.stringify({reportFrom:'2026-11-28',reportTo:'2026-12-02'}));
+  const eve=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30&channel=EVE+AND+BOY'));
+  assert.deepEqual(eve.freshness,[{channel:'EVE AND BOY',day:'2026-11-30',daysBehind:0}]);
 });

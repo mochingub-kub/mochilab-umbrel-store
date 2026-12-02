@@ -1,6 +1,11 @@
 <main class="shell compare-page pending-page" id="overview" data-page="compare" tabindex="-1">
   <h1>เปรียบเทียบสองช่วง</h1>
   <section class="panel desktop-feature" aria-label="ตัวกรองเปรียบเทียบ">
+    <div class="compare-presets" role="group" aria-label="ช่วงเปรียบเทียบสำเร็จรูป">
+      <button type="button" class="compare-action" data-pair="month">เดือนนี้ vs เดือนก่อน</button>
+      <button type="button" class="compare-action" data-pair="year">vs ช่วงเดียวกันปีก่อน</button>
+      <span class="meta" data-pair-note></span>
+    </div>
     <div class="compare-filters">
       <form class="shared-filter-form compare-period" data-compare-period="a" aria-label="ช่วงฐาน">
         <input type="hidden" name="from"><input type="hidden" name="to">

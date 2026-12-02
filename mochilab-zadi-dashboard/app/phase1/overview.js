@@ -1,3 +1,5 @@
+import {campaignLink,channelLink,ordersLink,productLink} from '../polish/drilldown.mjs';
+import {thaiDate} from '../polish/dates.mjs';
 import {routes} from '../polish/routes.mjs';
 import {request} from './polish/api-client.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
@@ -22,7 +24,19 @@ export function mount(main,signal) {
     return make('span',changeLabel(change),changeClass(change));
   }
 
-  function render(data) {
+  function render(data,context) {
+    const freshness=main.querySelector('.overview-freshness');
+    const entries=context?.freshness??[];
+    freshness.hidden=!entries.length;
+    freshness.querySelector('ul').replaceChildren(...entries.map(({channel,day,daysBehind})=>{
+      const row=make('li');
+      row.append(make('span',channelLabel(channel)),make('strong',thaiDate(day)));
+      if(daysBehind>3){
+        row.dataset.stale='';
+        row.append(make('span','ห่างจากวันสิ้นสุด '+integer.format(daysBehind)+' วัน','freshness-gap'));
+      }
+      return row;
+    }));
     const prior=data.hasPreviousSalesRows?data.kpis.previous:null;
     const estimateNote=data.channels.find(item=>item.note)?.note;
     const info=main.querySelector('[data-estimate-note]');
@@ -62,8 +76,9 @@ export function mount(main,signal) {
     main.querySelector('[data-units-per-order]').textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);
     const trend=main.querySelector('[data-trend-chart]');
     trend.hidden=!data.hasSalesRows;
-    if(data.hasSalesRows) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel});
-    drawContribution(main.querySelector('[data-contribution]'),data.channels);
+    if(data.hasSalesRows) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel,
+      onDay:row=>ordersLink(row.date,data.period.channel),campaigns:context?.campaigns??[],campaignLink});
+    drawContribution(main.querySelector('[data-contribution]'),data.channels,channel=>channelLink(data.period,channel));
     const {pendingReturns,unknownSkuIssues,missingZortMatches,channelDrops,channelDropThreshold}=data.attention;
     const period=new URLSearchParams(data.period);
     const orders=check=>routes.orders+'?'+new URLSearchParams({...data.period,check});
@@ -95,7 +110,9 @@ export function mount(main,signal) {
     tbody.replaceChildren(...data.topProducts.map(item=>{
       const row=make('tr');
       const name=make('td');
-      name.append(make('span',item.product||item.sku,'item-name'));
+      const product=make('a',item.product||item.sku,'item-name drill-link');
+      product.href=productLink(data.period,item.sku);
+      name.append(product);
       if(item.category) name.append(make('span',categoryLabel(item.category)+(item.mixedCategory?' · ชุดผสม':''),'product-category'));
       const change=make('td');
       change.append(deltaNode(delta(item.salesCents,item.previousSalesCents)));
@@ -120,7 +137,9 @@ export function mount(main,signal) {
       if (signal.aborted||id!==requestId) return;
       for (const key of ['from','to','channel']) form.elements.namedItem(key).value=data.period[key];
       form.elements.namedItem('compare').value=data.previousPeriod?'previous':'none';
-      render(data);
+      const context=await request('/api/overview-context?'+new URLSearchParams(data.period)).catch(()=>null);
+      if(signal.aborted||id!==requestId) return;
+      render(data,context);
       history.replaceState(history.state,'','/?'+new URLSearchParams({...data.period,compare:data.previousPeriod?'previous':'none'}));
       form.dataset.appliedPeriod=new URLSearchParams(data.period).toString();
       form.dispatchEvent(new CustomEvent('zadi:period',{detail:data.period}));

@@ -1,3 +1,5 @@
+import {monthPair,yearPair} from '/polish/compare-presets.mjs';
+import {ordersLink} from '/polish/drilldown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {presetRange} from '/polish/controls.mjs';
 import {installRange} from '/polish/range-picker.mjs';
@@ -65,7 +67,11 @@ function render(root,data){
   drawTrend(trend,data.days.map(({dayIndex,a,b})=>({
     dayIndex,date:b?.date,previousDate:a?.date,salesCents:b?.salesCents,orders:b?.orders,
     previousSalesCents:a?.salesCents,previousOrders:a?.orders
-  })),{compare:true,relativeDays:true,channel:a.period.channel});
+  })),{compare:true,relativeDays:true,channel:a.period.channel,
+    onDay:(row,{prior})=>{
+      const date=prior?row.previousDate??row.date:row.date??row.previousDate;
+      return date?ordersLink(date,a.period.channel):null;
+    }});
 }
 
 export function mount(main,signal){
@@ -117,6 +123,15 @@ export function mount(main,signal){
     apply();
   });
   channel.addEventListener('zadi:dropdown-close',apply);
+  for(const button of main.querySelectorAll('[data-pair]')) button.addEventListener('click',()=>{
+    const {bFrom,bTo}=get();
+    const today=presetRange('month').to;
+    const pair=button.dataset.pair==='month'?monthPair(today):yearPair(bFrom&&bTo?{from:bFrom,to:bTo}:presetRange('month'));
+    set('a',pair.a);
+    set('b',pair.b);
+    main.querySelector('[data-pair-note]').textContent=button.dataset.pair==='month'?'เทียบถึงวันเดียวกันของเดือน':'เทียบกับช่วง B ย้อนหนึ่งปี';
+    apply();
+  });
   const desktop=matchMedia('(min-width:760px)');
   desktop.addEventListener('change',event=>{
     if(event.matches&&!sequence) void load(new URLSearchParams(location.search));

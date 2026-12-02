@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
 import {campaignCalendar,campaignCatalog,campaignDetail,saveCampaign,archiveCampaign} from './campaigns.mjs';
+import {overviewContext,productDetail} from './drilldown.mjs';
 import {compareSales} from './compare.mjs';
 import {channelsReport,productsReport,salesPeriod,precedingPeriod} from './sales.mjs';
 import {nav} from './shell.mjs';
@@ -25,6 +26,7 @@ export function installAnalyticsFiles(files) {
   for (const page of pages) files.set('/'+page,['text/html',read('./'+page+'.html')]);
   files.set('/analytics-page.mjs',['text/javascript',read('./analytics-page.mjs')]);
   files.set('/campaign-page.mjs',['text/javascript',read('./campaign-page.mjs')]);
+  files.set('/product-page.mjs',['text/javascript',read('./product-page.mjs')]);
   files.set('/compare-page.mjs',['text/javascript',read('./compare-page.mjs')]);
   files.set('/analytics-view.mjs',['text/javascript',read('./view.mjs')]);
   files.set('/phase3/data-view.mjs',['text/javascript',read('../phase3/data-view.mjs')]);
@@ -68,6 +70,8 @@ export function analyticsRoute(db,marketing,store) {
     try {
       if(/^\/api\/campaigns(?:$|\/)/.test(url.pathname)) return await campaignRoute(store,req,url,json,res);
       const page=url.pathname.split('/')[2];
+      if(req.method==='GET'&&url.pathname==='/api/product-detail') return json(res,200,readSnapshot(db,()=>productDetail(db,url)));
+      if(req.method==='GET'&&url.pathname==='/api/overview-context') return json(res,200,readSnapshot(db,()=>overviewContext(db,url)));
       if(url.pathname==='/api/compare'&&req.method==='GET') return json(res,200,readSnapshot(db,()=>compareSales(db,url)));
       if (pages.includes(page)&&url.pathname==='/api/'+page&&req.method==='GET') {
         const data=readSnapshot(db,()=>{
