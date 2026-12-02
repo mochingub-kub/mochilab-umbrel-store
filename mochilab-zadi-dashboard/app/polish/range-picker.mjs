@@ -25,15 +25,16 @@ function button(label,klass=''){
   return node;
 }
 
-export function installRange(form,{presets,presetRange,today,signal,order}){
+export function installRange(form,{presets,presetRange,today,signal,order,id='report-date-calendar',
+  label:fieldLabel='ช่วงวันที่',maximum=form.closest('main').id==='overview'?31:366,onApply}){
   const from=form.elements.from,to=form.elements.to;
   for(const field of [from,to]) field.closest('label')?.setAttribute('hidden','');
   const trigger=button('ช่วงวันที่','range-trigger');
   trigger.setAttribute('aria-expanded','false');
-  trigger.setAttribute('aria-controls','report-date-calendar');
+  trigger.setAttribute('aria-controls',id);
   const panel=word('section','range-panel');
   panel.hidden=true;
-  panel.id='report-date-calendar';
+  panel.id=id;
   panel.setAttribute('aria-label','เลือกช่วงวันที่');
   const summary=word('p','range-caption');
   summary.setAttribute('aria-live','polite');
@@ -63,8 +64,7 @@ export function installRange(form,{presets,presetRange,today,signal,order}){
   footer.append(cancel,submit);
   panel.append(choices,nav,calendars,error,footer);
   const field=word('div','range-field');
-  const caption=word('span','filter-label','ช่วงวันที่');
-  caption.id='report-range-label';
+  const caption=word('span','filter-label',fieldLabel);
   field.append(caption,trigger);
   form.prepend(field);
   if(order) form.querySelector('.order-fields').before(panel);
@@ -72,13 +72,12 @@ export function installRange(form,{presets,presetRange,today,signal,order}){
 
   const narrow=matchMedia('(max-width:759px)');
   let start='',end='',firstMonth='',active='';
-  const maximum=form.closest('main').dataset.page==='overview'||form.closest('main').id==='overview'?31:366;
   const months=()=>narrow.matches?1:2;
   function sync(period){
     const current=label(period.from),last=label(period.to);
     const range=current&&last?(current===last?current:current+' – '+last):'';
     trigger.textContent=range||'ช่วงวันที่';
-    trigger.setAttribute('aria-label',range?'เลือกช่วงวันที่ '+range:'เลือกช่วงวันที่');
+    trigger.setAttribute('aria-label',range?'เลือก'+fieldLabel+' '+range:'เลือก'+fieldLabel);
     for(const choice of choices.children){
       const candidate=presetRange(choice.dataset.preset);
       choice.setAttribute('aria-pressed',String(period.from===candidate.from&&period.to===candidate.to));
@@ -94,7 +93,8 @@ export function installRange(form,{presets,presetRange,today,signal,order}){
     to.value=end;
     form.dispatchEvent(new CustomEvent('zadi:range',{detail:{preset}}));
     hide(true);
-    form.requestSubmit();
+    if(onApply) onApply({from:start,to:end,preset});
+    else form.requestSubmit();
   }
   function open(){
     start=from.value;

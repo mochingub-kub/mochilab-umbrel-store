@@ -9,6 +9,7 @@ const integer=new Intl.NumberFormat('th-TH');
 const compact=new Intl.NumberFormat('th-TH',{notation:'compact',maximumFractionDigits:1});
 const percentage=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
 const day=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
+const fullDay=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeZone:'UTC'});
 const month=new Intl.DateTimeFormat('th-TH',{month:'short',year:'2-digit',timeZone:'UTC'});
 const dateLabel=(iso,monthly)=>(monthly?month:day).format(new Date((monthly?iso+'-01':iso)+'T00:00:00Z'));
 
@@ -47,7 +48,7 @@ export function smoothLine(points){
   return path;
 }
 
-export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}={}){
+export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',relativeDays=false}={}){
   if(!root||!rows.length) return;
   const area=root.querySelector('.trend-body');
   const toggles=element('div','trend-toggle');
@@ -81,8 +82,8 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
 
   const names=[...new Set(rows.flatMap(row=>Object.entries(row.byChannel??{})
     .filter(([,value])=>value.salesCents||value.orders).map(([name])=>name)))];
-  const total={label:'รวม',ink:'var(--brand)',read:(row,key)=>row[key]};
-  const prior={label:'ช่วงก่อน',ink:'var(--secondary)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
+  const total={label:relativeDays?'ช่วง B':'รวม',ink:'var(--brand)',read:(row,key)=>row[key]};
+  const prior={label:relativeDays?'ช่วง A':'ช่วงก่อน',ink:'var(--secondary)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
   const channels=names.map(name=>({name,label:channelName(name)+(name===estimate?' (ประมาณการ)':''),
     ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??0}));
   const series=[total,...channels,...(compare?[prior]:[])];
@@ -119,7 +120,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
     if(missingOrders){cap.hidden=true;return;}
     visible=series.filter(line=>!hidden.has(line)&&(key!=='orders'||line.name!==estimate));
     if(!visible.length){hidden.delete(total);visible=[total];legendButtons();}
-    const values=visible.flatMap(line=>rows.map(row=>line.read(row,key)??0));
+    const values=visible.flatMap(line=>rows.map(row=>line.read(row,key))).filter(Number.isFinite);
     const scale=trendScale(rows.map(row=>row[key]??0),{clipSpikes:key==='salesCents'&&!monthly});
     const capped=key==='salesCents'&&rows.some(row=>row[key]>scale.ceiling);
     const domain=capped?scale:trendScale(values);
@@ -143,16 +144,30 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
     cap.textContent='จำกัดแกนบนเพื่อให้เห็นวันอื่น · เลือกจุดเพื่อดูยอดเต็ม';
     const renderOrder=visible.toReversed();
     for(const line of renderOrder){
-      const points=rows.map((row,i)=>[x(i),y(line.read(row,key)??0)]);
-      const path=smoothLine(points);
-      if(line===total&&points.length>1){
-        const fill=svg('path',{d:`${path} L1000 ${y(0)} H0 Z`,class:'trend-fill'});
-        chart.append(fill);
+      const segments=[];
+      let current=[];
+      for(const [i,row] of rows.entries()){
+        const value=line.read(row,key);
+        if(value==null){
+          if(current.length) segments.push(current);
+          current=[];
+        }else current.push([x(i),y(value)]);
       }
-      const stroke=svg('path',{d:path,class:'trend-line',stroke:line.ink});
-      if(line.prior) stroke.setAttribute('stroke-dasharray','5 4');
-      chart.append(stroke);
-      if(points.length===1) chart.append(svg('line',{x1:496,x2:504,y1:points[0][1],y2:points[0][1],stroke:line.ink,class:'trend-line'}));
+      if(current.length) segments.push(current);
+      for(const points of segments){
+        const path=smoothLine(points);
+        if(line===total&&points.length>1){
+          const fill=svg('path',{d:`${path} L${points.at(-1)[0]} ${y(0)} H${points[0][0]} Z`,class:'trend-fill'});
+          chart.append(fill);
+        }
+        const stroke=svg('path',{d:path,class:'trend-line',stroke:line.ink});
+        if(line.prior) stroke.setAttribute('stroke-dasharray','5 4');
+        chart.append(stroke);
+        if(points.length===1){
+          const [cx,cy]=points[0];
+          chart.append(svg('line',{x1:cx-4,x2:cx+4,y1:cy,y2:cy,stroke:line.ink,class:'trend-line'}));
+        }
+      }
       if(line===total) rows.forEach((row,i)=>{
         if(row[key]>ceiling) chart.append(svg('line',{x1:x(i)-7,x2:x(i)+7,y1:9,y2:2,stroke:line.ink,class:'trend-cap'}));
       });
@@ -160,7 +175,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
     const step=Math.max(1,Math.ceil((rows.length-1)/4));
     dates.replaceChildren(...rows.flatMap((row,i)=>{
       if(i!==0&&i!==rows.length-1&&(i%step!==0||rows.length-1-i<step/2)) return [];
-      const label=element('span','',dateLabel(row.date,monthly));
+      const label=element('span','',relativeDays?'วันที่ '+row.dayIndex:dateLabel(row.date,monthly));
       label.style.left=x(i)/10+'%';
       if(i===0||i===rows.length-1) label.dataset.edge=i===0?'first':'last';
       return [label];
@@ -170,13 +185,15 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all'}=
     if(frame.hidden) return;
     selected=Math.max(0,Math.min(i,rows.length-1));
     const row=rows[selected];
-    const title=dateLabel(row.date,monthly);
-    const format=key==='orders'?value=>integer.format(value):money;
+    const title=relativeDays?'วันที่ '+row.dayIndex:dateLabel(row.date,monthly);
+    const format=key==='orders'?value=>value==null?'—':integer.format(value):money;
     guide.style.left=x(selected)/10+'%';
     guide.hidden=false;
     const lines=visible.map(line=>{
       const item=element('div','trend-tip-row');
-      item.append(swatch(line.ink,line.prior),element('span','',line.label),element('strong','number',format(line.read(row,key)??0)));
+      const actualDate=line.prior?row.previousDate:row.date;
+      const label=line.label+(relativeDays&&actualDate?' · '+fullDay.format(new Date(actualDate+'T00:00:00Z')):'');
+      item.append(swatch(line.ink,line.prior),element('span','',label),element('strong','number',format(line.read(row,key))));
       return item;
     });
     hit.replaceChildren(element('strong','trend-tip-date',title),...lines);

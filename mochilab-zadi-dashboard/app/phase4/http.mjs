@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
+import {compareSales} from './compare.mjs';
 import {channelsReport,productsReport,salesPeriod,precedingPeriod} from './sales.mjs';
 import {nav} from './shell.mjs';
 import {readUploadBody} from '../phase3/http.mjs';
@@ -22,6 +23,7 @@ function readSnapshot(db,operation) {
 export function installAnalyticsFiles(files) {
   for (const page of pages) files.set('/'+page,['text/html',read('./'+page+'.html')]);
   files.set('/analytics-page.mjs',['text/javascript',read('./analytics-page.mjs')]);
+  files.set('/compare-page.mjs',['text/javascript',read('./compare-page.mjs')]);
   files.set('/analytics-view.mjs',['text/javascript',read('./view.mjs')]);
   files.set('/phase3/data-view.mjs',['text/javascript',read('../phase3/data-view.mjs')]);
   for (const path of ['/','/data']) {
@@ -39,6 +41,7 @@ export function analyticsRoute(db,marketing) {
   return async(req,res,url,json)=>{
     try {
       const page=url.pathname.split('/')[2];
+      if(url.pathname==='/api/compare'&&req.method==='GET') return json(res,200,readSnapshot(db,()=>compareSales(db,url)));
       if (pages.includes(page)&&url.pathname==='/api/'+page&&req.method==='GET') {
         const data=readSnapshot(db,()=>{
           if(page!=='marketing') return (page==='products'?productsReport:channelsReport)(db,salesPeriod(db,url));

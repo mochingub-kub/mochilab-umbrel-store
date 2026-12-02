@@ -9,16 +9,18 @@ const attribute=value=>value.replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<'
 const readers={
   overview:'/overview.js',products:'/analytics-page.mjs',channels:'/analytics-page.mjs',marketing:'/analytics-page.mjs',
   data:'/data-page.mjs',orders:'/operations.mjs',settings:'/operations.mjs',
-  compare:'/polish/empty-page.mjs',campaigns:'/polish/empty-page.mjs'
+  compare:'/compare-page.mjs',campaigns:'/polish/empty-page.mjs'
 };
 const pending={
-  compare:['เปรียบเทียบ','เลือกสองช่วงเพื่อเทียบยอดขายและออเดอร์ได้ในรุ่นถัดไป'],
+  compare:['เปรียบเทียบสองช่วง'],
   campaigns:['ปฏิทินแคมเปญ','รายการแคมเปญจะเปิดในรุ่นถัดไป']
 };
 function pendingPage(base,key){
   const [title,description]=pending[key];
+  const main=key==='compare'?readFileSync(new URL('../phase4/compare-main.html',import.meta.url),'utf8'):
+    `<main class="shell pending-page" id="overview" tabindex="-1" data-page="${key}"><h1>${title}</h1><p class="report-empty">${description}</p></main>`;
   return base.replace(/<title>.*?<\/title>/,`<title>${title} · ZADI &amp; JO</title>`)
-    .replace(/<main\b[\s\S]*?<\/main>/,`<main class="shell pending-page" id="overview" tabindex="-1" data-page="${key}"><h1>${title}</h1><p class="report-empty">${description}</p></main>`);
+    .replace(/<main\b[\s\S]*?<\/main>/,()=>main);
 }
 const optionalIcons={
   '/icons/favicon.svg':['image/svg+xml','favicon.svg'],
