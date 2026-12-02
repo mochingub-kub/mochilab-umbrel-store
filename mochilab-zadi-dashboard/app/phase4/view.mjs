@@ -10,8 +10,7 @@ export {money};
 const formatPercent=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
 const percent=n=>n==null?'—':formatPercent.format(n);
 export const names={products:'สินค้า',channels:'ช่องทาง',marketing:'การตลาด'};
-export const tabs={channels:{performance:'ประสิทธิภาพ',basket:'ตะกร้า',monthly:'รายเดือน'},
-  marketing:{channels:'ช่องทาง',products:'สินค้า',traffic:'แหล่งเข้าชม'}};
+export const tabs={marketing:{channels:'ช่องทาง',products:'สินค้า',traffic:'แหล่งเข้าชม'}};
 export const trafficMetrics={impressions:'การเห็น / การชม',clicks:'คลิก',orders:'ออเดอร์',gmvCents:'ยอดตามแพลตฟอร์ม'};
 const ranges=['Shopee','TikTok','Facebook','Lazada','Thaimart','EVE AND BOY','Other'];
 const channelLabel=c=>c==='TikTok'?'TikTok Shop':c;
@@ -36,7 +35,8 @@ const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirst
   });
   return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
-const panel=(title,body)=>`<section class="panel detail-panel"><h2>${h(title)}</h2>${body}</section>`;
+const info=text=>text?`<details class="info-note"><summary aria-label="ข้อมูลเพิ่มเติม">ⓘ</summary><span>${h(text)}</span></details>`:'';
+const panel=(title,body,{id='',note=''}={})=>`<section class="panel detail-panel"${id?` id="${id}"`:''}><div class="report-panel-heading"><h2>${h(title)}</h2>${info(note)}</div>${body}</section>`;
 const options=(entries,current)=>Object.entries(entries).map(([key,name])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(name)}</option>`).join('');
 export function controls(page,period={}) {
   const market=page==='marketing';
@@ -46,7 +46,7 @@ export function controls(page,period={}) {
     <label>${market?'แพลตฟอร์ม':'ช่องทาง'} <select name="${market?'platform':'channel'}"${market?'':' data-multi-channel'}>${market?
       options({TikTok:'TikTok Shop',Shopee:'Shopee'},period.platform):
       options({all:'ทั้งหมด',...Object.fromEntries(ranges.map(c=>[c,channelLabel(c)]))},period.channel)}</select></label>
-    <button type="submit">แสดง</button></form>`;
+    </form>`;
 }
 function tabBar(page,active) {
   return `<nav class="detail-tabs" aria-label="มุมมองรายงาน">${Object.entries(tabs[page]).map(([key,name])=>
@@ -54,38 +54,46 @@ function tabBar(page,active) {
 }
 function productView(data,limit,settingsAvailable) {
   const {products,categoryRollups=[]}=data;
-  const hasCategories=products.some(product=>Boolean(product.category));
+  const visible=products.filter(row=>row.salesCents!==0||row.previousSalesCents!==0);
+  const hasCategories=visible.some(row=>Boolean(row.category));
   const chart=table(['สินค้า / SKU',...(hasCategories?['หมวดหมู่']:[]),'ประเภท','ชิ้น','ชิ้นช่วงก่อน','ยอดขาย','ยอดช่วงก่อน','เปลี่ยนแปลง'],
-    products.map(p=>[p.product+' · '+p.sku,...(hasCategories?[categoryLabel(p.category)+(p.mixedCategory?' · ชุดผสม':'')]:[]),
+    visible.map(p=>[[p.product||p.sku,p.sku],...(hasCategories?[categoryLabel(p.category)+(p.mixedCategory?' · ชุดผสม':'')]:[]),
       productTypes[p.type]??p.type??'—',number(p.units),number(p.previousUnits),p.salesCents,
-      p.previousSalesCents,change(p.salesCents,p.previousSalesCents)]),'ยอดขายรายสินค้า',{limit,formatLastCell:deltaMarkup,moneyColumns:hasCategories?[5,6]:[4,5]});
-  const categoryPanel=hasCategories?panel('ยอดขายตามหมวดหมู่',table(['หมวดหมู่','ยอดขาย','ชิ้น'],categoryRollups.map(row=>
-    [categoryLabel(row.category),row.salesCents,number(row.units)]),'ยอดขายตามหมวดหมู่',{moneyColumns:[1]})):'';
-  const categoryLink=!hasCategories&&products.length>0&&settingsAvailable?
+      p.previousSalesCents,change(p.salesCents,p.previousSalesCents)]),'ยอดขายรายสินค้า',{limit,formatLastCell:deltaMarkup,
+      formatFirstCell:([name,sku])=>`<span class="product-name" title="${h(name)}">${h(name)}</span><small class="channel-source-note">${h(sku)}</small>`,
+      moneyColumns:hasCategories?[5,6]:[4,5]});
+  const groups=categoryRollups.filter(row=>row.salesCents!==0);
+  const max=Math.max(1,...groups.map(row=>Math.abs(row.salesCents)));
+  const bars=`<ul class="category-bars">${groups.map(row=>`<li><span>${h(categoryLabel(row.category))}</span>
+    <span class="category-bar" aria-hidden="true"><i style="--size:${Math.abs(row.salesCents)/max*100}%"></i></span>
+    <strong class="number">${h(money(row.salesCents))}</strong><small>${number(row.units)} ชิ้น</small></li>`).join('')}</ul>`;
+  const categoryPanel=hasCategories&&groups.length?panel('ยอดขายตามหมวดหมู่',bars):'';
+  const categoryLink=!hasCategories&&visible.length>0&&settingsAvailable?
     '<p class="category-settings"><a href="/manage/settings">ตั้งหมวด</a></p>':'';
-  return (products.length?'':'<p class="report-empty">ยังไม่มีข้อมูลสินค้าในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>')+
+  return (visible.length?'':'<p class="report-empty">ยังไม่มีข้อมูลสินค้าในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>')+
     categoryPanel+categoryLink+
     `<div class="desktop-detail">${panel('ยอดขายรายสินค้า','<p class="meta">เทียบกับช่วงก่อนหน้าที่มีจำนวนวันเท่ากัน</p>'+chart)}</div>`;
 }
-function channelView(data,tab) {
+function channelView(data,showZero) {
   const {summary,channels,baskets,monthly,zeroValue=[]}=data;
-  let body;
-  if (tab==='basket') body=panel('มูลค่าต่อออเดอร์',table(['ช่วงมูลค่า','ออเดอร์','ยอดขาย','สัดส่วนออเดอร์','สัดส่วนยอด'],
-    baskets.map(b=>[b.label,number(b.orders),b.salesCents,percent(b.orderShare),percent(b.salesShare)]),'ช่วงมูลค่าตะกร้า',{moneyColumns:[2]}));
-  else if (tab==='monthly') body=panel('ยอดขายรายเดือน',table(['เดือน','ยอดขาย','ออเดอร์','ชิ้น',...channels.map(c=>channelLabel(c.channel))],
+  const visible=channels.filter(row=>showZero||row.salesCents!==0);
+  const toggle=channels.some(row=>row.salesCents===0)?
+    `<button class="plain" type="button" data-show-zero aria-pressed="${showZero}">${showZero?'ซ่อน':'แสดง'}ช่องทางที่ไม่มียอด</button>`:'';
+  const samples=zeroValue.filter(row=>row.samples||row.freeGiftLines).map(row=>
+    `${channelLabel(row.channel)} · ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์ · ของแถม ${number(row.freeGiftLines)} บรรทัด`);
+  const estimate=channels.find(row=>row.note)?.note;
+  const notes=[estimate,...samples].filter(Boolean).join('\n');
+  const performance=table(['ช่องทาง','ยอดขาย','ออเดอร์','ชิ้น','เฉลี่ย/ออเดอร์','มัธยฐาน','ชิ้น/ออเดอร์','สัดส่วนยอด'],
+    visible.map(r=>[channelLabel(r.channel)+(r.note?' · ประมาณการ':''),r.salesCents,number(r.note?null:r.orders),number(r.units),r.orders?r.aovCents:null,
+      r.orders?r.medianCents:null,number(r.orders?r.unitsPerOrder:null),percent(summary.salesCents?r.contribution:null)]),'ประสิทธิภาพช่องทาง',{moneyColumns:[1,4,5]});
+  const basket=table(['ช่วงมูลค่า','ออเดอร์','ยอดขาย','สัดส่วนออเดอร์','สัดส่วนยอด'],
+    baskets.map(b=>[b.label,number(b.orders),b.salesCents,percent(b.orderShare),percent(b.salesShare)]),'ช่วงมูลค่าตะกร้า',{moneyColumns:[2]});
+  const months=table(['เดือน','ยอดขาย','ออเดอร์','ชิ้น',...visible.map(c=>channelLabel(c.channel))],
     monthly.map(r=>[r.date.slice(5)+'/'+(Number(r.date.slice(0,4))+543),r.salesCents,number(r.orders),number(r.units),
-      ...channels.map(c=>r.channels[c.channel]??0)]),'ยอดขายรายเดือน',{moneyColumns:[1,...channels.map((_,i)=>i+4)]}));
-  else body=panel('ประสิทธิภาพแต่ละช่องทาง',table(['ช่องทาง','ยอดขาย','ออเดอร์','ชิ้น','เฉลี่ย/ออเดอร์','มัธยฐาน','ชิ้น/ออเดอร์','สัดส่วนยอด'],
-    channels.map(r=>[[channelLabel(r.channel),r.note],r.salesCents,number(r.note?null:r.orders),number(r.units),r.orders?r.aovCents:null,
-      r.orders?r.medianCents:null,number(r.orders?r.unitsPerOrder:null),percent(summary.salesCents?r.contribution:null)]),'ประสิทธิภาพช่องทาง',{moneyColumns:[1,4,5],
-      formatFirstCell:([name,note])=>h(name)+(note?`<small class="channel-source-note">${h(note)}</small>`:'')}));
-  const sampleNotes=zeroValue.filter(row=>row.samples||row.freeGiftLines).map(row=>
-    `<p class="meta">${h(channelLabel(row.channel))} · ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์ · ของแถม ${number(row.freeGiftLines)} บรรทัด</p>`).join('');
-  const sourceNote=channels.find(row=>row.note)?.note;
-  const estimateNote=sourceNote?`<p class="meta">${h(sourceNote)} · ค่าเฉลี่ยต่อออเดอร์ใช้เฉพาะออเดอร์จริง</p>`:'';
-  return (estimateNote||sampleNotes?`<div class="channel-context">${estimateNote+sampleNotes}</div>`:'')+
-    (summary.units===0&&summary.salesCents===0?'<p class="report-empty">ยังไม่มีข้อมูลยอดขายในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>':'')+
-    panel('ยอดขายตามช่องทาง','<div class="contribution" data-contribution></div>')+`<div class="desktop-detail">${tabBar('channels',tab)}${body}</div>`;
+      ...visible.map(c=>r.channels[c.channel]??0)]),'ยอดขายรายเดือน',{moneyColumns:[1,...visible.map((_,i)=>i+4)]});
+  return (summary.units===0&&summary.salesCents===0?'<p class="report-empty">ยังไม่มีข้อมูลยอดขายในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>':'')+
+    `<div class="desktop-detail channel-sections">${panel('ประสิทธิภาพแต่ละช่องทาง',toggle+performance,{id:'channel-performance',note:notes})}
+      ${panel('มูลค่าต่อออเดอร์',basket,{id:'channel-basket'})}${panel('ยอดขายรายเดือน',months,{id:'channel-monthly'})}</div>`;
 }
 function marketing(data,tab,metric,limit) {
   const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays,
@@ -102,25 +110,39 @@ function marketing(data,tab,metric,limit) {
   else {
     const sourceRows=tab==='traffic'?trafficSources:channels;
     const picker=`<label class="metric-select">เลือกตัวเลข <select id="traffic-metric">${options(trafficMetrics,metric)}</select></label>`;
-    const scoped=tab==='traffic'?'ข้อมูลแหล่งเข้าชมอยู่ภายในช่องทาง จึงอาจซ้ำกับยอดช่องทาง':'';
-    const warning=metric==='impressions'&&!comparable&&basisRows.length?
+    const warning=metric==='impressions'&&!comparable&&basisRows.length&&tab!=='traffic'?
       '<p class="notice">ฐานการเห็นและการชมอาจต่างกันระหว่างช่องทาง จึงแสดงแยกตามฐานของแต่ละแถว</p>':'';
     const sourceCtr=data.period?.platform==='Shopee'&&basisRows.some(row=>row.ctrBasis==='อัตราการคลิกตามต้นทาง');
     const ctrLabel=sourceCtr?'CTR ตามไฟล์ Shopee':'CTR';
-    const headerTips=sourceCtr?{[ctrLabel]:'สำหรับ LIVE จำนวนคลิกตามไฟล์อาจมากกว่ายอดชม จึงมี CTR เกิน 100% ได้'}:{};
-    const dataColumns=[
-      [trafficMetrics[metric],r=>field(metric)(r[metric])],
-      ...(metric!=='gmvCents'?[['ยอดตามแพลตฟอร์ม',r=>r.gmvCents]]:[]),
-      ['สัดส่วน',r=>percent(r.share)],
-      ...(metric!=='clicks'?[['คลิก',r=>number(r.clicks)]]:[]),
-      [ctrLabel,r=>percent(r.ctr)],['อัตราซื้อ',r=>percent(r.conversion)]
-    ];
-    const rows=sourceRows.map(r=>[r.label??r.source??r.name??r.id,
-      r.from?[thaiDate(r.from)+' – '+thaiDate(r.to),r.reachBasis].filter(Boolean).join(' · '):r.reachBasis??'—',
-      ...dataColumns.map(([,display])=>display(r))]);
+    const ctrNote=sourceCtr?'CTR ของ LIVE ในไฟล์ Shopee คือจำนวนคลิก ÷ จำนวนการเข้าชม LIVE คลิกอาจมากกว่ายอดชม จึงเกิน 100% ได้':'';
+    const groups=new Map();
+    for(const row of sourceRows){
+      const key=tab==='traffic'?JSON.stringify([row.reachBasis,row.from,row.to]):'all';
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    if(!groups.size) groups.set('all',[]);
+    const tables=[...groups].map(([key,items])=>{
+      const dataColumns=[
+        [trafficMetrics[metric],r=>field(metric)(r[metric]),metric],
+        ...(metric!=='gmvCents'?[['ยอดตามแพลตฟอร์ม',r=>r.gmvCents,'gmvCents']]:[]),
+        ['สัดส่วน',r=>percent(r.share),'share'],
+        ...(metric!=='clicks'?[['คลิก',r=>number(r.clicks),'clicks']]:[]),
+        [ctrLabel,r=>percent(r.ctr),'ctr'],['อัตราซื้อ',r=>percent(r.conversion),'conversion']
+      ].filter(([, ,name])=>items.length?items.some(r=>r[name]!=null):name!=='share');
+      const scope=key==='all'?'':(()=>{
+        const [basis,from,to]=JSON.parse(key);
+        return `<h3 class="traffic-group">${h([basis,from&&to?thaiDate(from)+' – '+thaiDate(to):''].filter(Boolean).join(' · '))}</h3>`;
+      })();
+      const bases=tab==='traffic'?[]:['ฐานการเข้าชม'];
+      const rows=items.map(r=>[r.label??r.source??r.name??r.id,...(bases.length?[r.reachBasis??'—']:[]),
+        ...dataColumns.map(([,display])=>display(r))]);
+      const moneyIndex=dataColumns.findIndex(([, ,name])=>name==='gmvCents');
+      return scope+table(['แหล่งข้อมูล',...bases,...dataColumns.map(([name])=>name)],rows,'ตัวเลขการตลาด',{limit,moneyColumns:moneyIndex<0?[]:[1+bases.length+moneyIndex]});
+    });
     body=panel(tab==='traffic'?'แหล่งเข้าชมภายในช่องทาง':'ผลตามช่องทาง',
-      picker+warning+(scoped?`<p class="meta">${scoped}</p>`:'')+
-      table(['แหล่งข้อมูล',tab==='traffic'?'ช่วง / ฐาน':'ฐานการเข้าชม',...dataColumns.map(([label])=>label)],rows,'ตัวเลขการตลาด',{limit,moneyColumns:[metric==='gmvCents'?2:3],headerTips}));
+      picker+warning+tables.join(''),{note:[tab==='traffic'?'ข้อมูลแหล่งเข้าชมเป็นส่วนหนึ่งของยอดช่องทาง':null,ctrNote].filter(Boolean).join(' · ')});
+
   }
   const covered=`มีข้อมูล ${number(coverage.coveredDays)} จาก ${number(coverage.requestedDays)} วัน`;
   const basis=[...new Set([...coverage.periods.map(p=>p.basis),data.ordersBasis,data.buyersBasis].filter(Boolean))];
@@ -139,8 +161,8 @@ function marketing(data,tab,metric,limit) {
     (coverage.missingDays>0?`<p class="notice">${h(covered)} · วันที่ขาดยังไม่ทราบยอด</p>`:'')+
     `<div class="desktop-detail">${tabBar('marketing',tab)}${body}</div>`+notes;
 }
-export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false) {
+export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false,showZero=false) {
   if (page==='products') return productView(data,limit,settingsAvailable);
-  if (page==='channels') return channelView(data,tab??'performance');
+  if (page==='channels') return channelView(data,showZero);
   return marketing(data,tab??'channels',metric,limit);
 }

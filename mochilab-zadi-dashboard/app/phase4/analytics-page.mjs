@@ -1,6 +1,5 @@
 import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
-import {drawContribution} from '/polish/trends.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 
 export function mount(main,signal) {
@@ -10,19 +9,21 @@ export function mount(main,signal) {
   const status=main.querySelector('#detail-status');
   const form=main.querySelector('#detail-filters');
   const params=new URLSearchParams(location.search);
-  const defaults={channels:'performance',marketing:'channels'};
+  const defaults={marketing:'channels'};
   let tab=Object.hasOwn(tabs[page]??{},params.get('tab'))?params.get('tab'):defaults[page];
+  const oldTab=page==='channels'&&params.get('tab');
+  const legacySection={performance:'channel-performance',basket:'channel-basket',monthly:'channel-monthly'}[oldTab];
   let metric=Object.hasOwn(trafficMetrics,params.get('metric'))?params.get('metric'):'impressions';
-  let data,sequence=0,visibleRows=50;
+  let data,sequence=0,visibleRows=50,showZero=false;
   let monthPreset=page==='marketing'&&params.get('compare')==='calendar-month';
 
   function draw(focus) {
     if (!data) return;
     const notes=root.querySelector('details')?.open;
     const settingsAvailable=true;
-    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable);
-    if(page==='channels') drawContribution(root.querySelector('[data-contribution]'),data.channels);
+    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero);
     if (notes && root.querySelector('details')) root.querySelector('details').open=true;
+    if(focus==='zero') root.querySelector('[data-show-zero]')?.focus();
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
     if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
     if(focus==='metric') queueMicrotask(()=>focusControl(root.querySelector('#traffic-metric')));
@@ -51,6 +52,7 @@ export function mount(main,signal) {
       }
       draw();
       urlState();
+      if(run===1&&legacySection&&oldTab!=='performance') root.querySelector('#'+legacySection)?.scrollIntoView();
       form.dataset.appliedPeriod=new URLSearchParams(data.period).toString();
       form.dispatchEvent(new CustomEvent('zadi:period',{detail:data.period}));
       status.textContent='';
@@ -62,8 +64,13 @@ export function mount(main,signal) {
     }
   }
   root.addEventListener('click',event=>{
-    const button=event.target.closest('button[data-tab],button[data-more]');
+    const button=event.target.closest('button[data-tab],button[data-more],button[data-show-zero]');
     if (!button) return;
+    if(button.hasAttribute('data-show-zero')){
+      showZero=!showZero;
+      draw('zero');
+      return;
+    }
     if (button.hasAttribute('data-more')) {
       visibleRows+=50;
       draw('more');
@@ -88,13 +95,6 @@ export function mount(main,signal) {
     const query=new URLSearchParams(new FormData(form));
     if (monthPreset) query.set('compare','calendar-month');
     load(query);
-  });
-  form.elements.namedItem('platform')?.addEventListener('change',event=>{
-    if (monthPreset) {
-      const query=new URLSearchParams(new FormData(form));
-      query.set('compare','calendar-month');
-      load(query);
-    } else load(new URLSearchParams({platform:event.target.value}));
   });
   for (const [key,value] of params) {
     const field=form.elements.namedItem(key);

@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.3"
+version: "0.3.4"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,6 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ปรับเมนูแบบเลื่อนลงให้เข้ากับแดชบอร์ด ใช้เมาส์ คีย์บอร์ด และหน้าจอสัมผัสได้
-  เลือกหลายช่องทางพร้อมกันในรายงานยอดขาย ออเดอร์ เปรียบเทียบ และปฏิทินแคมเปญ
-  ลิงก์บันทึกช่องทางที่เลือกและยังเปิดลิงก์เดิมได้
+  ปรับลำดับตัวเลขและขยายกราฟภาพรวม เปิดรายละเอียดออเดอร์ในแผงด้านข้าง
+  ตัวกรองใช้ค่าใหม่ทันที จัดรายงานช่องทางให้อ่านต่อเนื่อง และรวมเมนูดาวน์โหลด Excel
+  เปรียบเทียบเดือนปฏิทินได้แม้จำนวนวันต่างกัน พร้อมค่าเฉลี่ยต่อวันและหมายเหตุเรื่องข้อมูล

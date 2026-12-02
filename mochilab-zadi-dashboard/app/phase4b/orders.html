@@ -646,7 +646,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
   <label><span>ตรวจสอบ</span><select name="check"><option value="">ทั้งหมด</option><option value="returns">คืนสินค้ารอตรวจ</option><option value="sku">ไม่พบ SKU</option><option value="zort">ไม่พบใน ZORT</option></select></label>
   <label><span>ประเภทออเดอร์</span><select name="type"><option value="">ทุกประเภท</option><option value="affiliate_sample">ตัวอย่าง affiliate</option><option value="has_free_gift">มีของแถม</option></select></label>
   </div><div class="ops-tools order-actions"><button class="action primary">ค้นหา</button><button class="action" type="reset">ล้าง</button>
-  <a class="action" id="order-export" href="/api/exports/orders.xlsx">Excel</a></div></form><p class="ops-status" id="operations-status" role="status"></p>
+  <details class="download-menu order-download"><summary>ดาวน์โหลด <span aria-hidden="true">▾</span></summary><div><a class="action" id="order-export" href="/api/exports/orders.xlsx">Excel</a></div></details></div></form><p class="ops-status" id="operations-status" role="status"></p>
   <div class="ops-grid"><section class="panel"><div class="ops-card-head"><h2>ผลการค้นหา</h2></div>
   <div class="table-scroll"><table><thead><tr><th>เลขออเดอร์</th><th class="phone-hide-order">วันที่</th><th>ช่องทาง</th><th class="phone-hide-order">สถานะ</th><th class="number">ยอดขาย</th></tr></thead><tbody id="order-rows"></tbody></table></div>
   <div class="ops-foot"><p class="meta" id="order-count"></p><div class="ops-tools" id="order-pager"></div><button class="action" type="button" id="order-show-all" aria-controls="order-rows" aria-expanded="false" hidden>ดูทั้งหมด</button></div></section>

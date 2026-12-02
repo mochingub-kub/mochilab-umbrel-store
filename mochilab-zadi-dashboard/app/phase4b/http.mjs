@@ -33,8 +33,8 @@ export function installOperationFiles(files){
     let html=opsNav(body.toString(),path).replace('</style>',read('./operations.css')+'</style>');
     if(exportPath[path]){
       const options=exportPath[path]==='marketing'?[['marketing','Excel']]:[['sales','Excel แบบเต็ม'],['sales-mini','Excel แบบย่อ']];
-      html=html.replace(/<\/h1>/,`</h1><div class="ops-tools ops-report-exports">`+
-        options.map(([kind,label])=>`<a data-export="${kind}" href="/api/exports/${kind==='sales-mini'?'sales.xlsx?version=mini':kind+'.xlsx'}">${label}</a>`).join('')+'</div>')
+      html=html.replace(/<\/h1>/,`</h1><details class="ops-report-exports download-menu"><summary>ดาวน์โหลด <span aria-hidden="true">▾</span></summary><div>`+
+        options.map(([kind,label])=>`<a data-export="${kind}" href="/api/exports/${kind==='sales-mini'?'sales.xlsx?version=mini':kind+'.xlsx'}">${label}</a>`).join('')+'</div></details>')
         .replace('</body>','<script type="module" src="/export-controls.mjs"></script></body>');
     }
     files.set(path,[type,html]);

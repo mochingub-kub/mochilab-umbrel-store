@@ -25,9 +25,10 @@ export function mount(main,signal) {
   function render(data) {
     const prior=data.hasPreviousSalesRows?data.kpis.previous:null;
     const estimateNote=data.channels.find(item=>item.note)?.note;
-    main.querySelector('.definitions').textContent=estimateNote
-      ? `* ยอดเฉลี่ยต่อออเดอร์ใช้เฉพาะยอดที่มีออเดอร์จริง · ${estimateNote}`
-      : '* ยอดเฉลี่ยต่อออเดอร์ = ยอดขาย ÷ ออเดอร์ · ยอดขายสินค้าหลังส่วนลดร้าน · ยังไม่ได้ตั้งเป้ารายเดือน';
+    const info=main.querySelector('[data-estimate-note]');
+    info.hidden=!estimateNote;
+    info.querySelector('span').textContent=estimateNote??'';
+    main.querySelector('.definitions').textContent='* ค่าเฉลี่ยต่อออเดอร์ใช้ยอดขายจากออเดอร์ที่นับได้';
     const coverage=main.querySelector('[data-sales-state]');
     coverage.hidden=data.hasSalesRows;
     const keys=['salesCents','orders','aovCents','units'];

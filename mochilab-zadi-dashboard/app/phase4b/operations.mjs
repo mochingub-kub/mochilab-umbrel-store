@@ -35,16 +35,8 @@ export function mount(main,signal) {
     const form=main.querySelector('#filters'),rows=main.querySelector('#order-rows'),detail=main.querySelector('#order-detail');
     const counter=main.querySelector('#order-count'),pager=main.querySelector('#order-pager'),exportLink=main.querySelector('#order-export');
     const sheet=main.querySelector('#order-sheet'),expand=main.querySelector('#order-show-all');
-    const narrow=matchMedia('(max-width:759px)');
-    const detailParent=detail.parentNode;
     let expanded=false,requestId=0,detailId=0,current=new URLSearchParams(location.search);
-    function layout(){
-      if(narrow.matches) sheet.append(detail);
-      else {
-        if(sheet.open) sheet.close();
-        detailParent.append(detail);
-      }
-    }
+    sheet.append(detail);
     function setExpanded(value){
       expanded=value;
       rows.toggleAttribute('data-preview',!value);
@@ -52,14 +44,12 @@ export function mount(main,signal) {
       expand.hidden=value||(!rows.querySelector('tr:nth-child(6)')&&!pager.childElementCount);
       expand.setAttribute('aria-expanded',String(value));
     }
-    narrow.addEventListener('change',layout,{signal});
     sheet.querySelector('button').addEventListener('click',()=>sheet.close());
     sheet.addEventListener('close',()=>rows.querySelector('[aria-current=true]')?.focus({preventScroll:true}));
     expand.addEventListener('click',()=>{
       setExpanded(true);
       (rows.querySelector('tr:nth-child(6) button')??pager.querySelector('button'))?.focus({preventScroll:true});
     });
-    layout();
     async function load(params){
       const id=++requestId;
       detailId++;
@@ -129,13 +119,13 @@ export function mount(main,signal) {
       }
     });
     rows.addEventListener('click',async event=>{
-      const link=event.target.closest('[data-order]');
+      const link=event.target.closest('[data-order]')??event.target.closest('tr')?.querySelector('[data-order]');
       if(!link) return;
       rows.querySelector('[aria-current=true]')?.removeAttribute('aria-current');
       link.setAttribute('aria-current','true');
       const id=++detailId;
       detail.innerHTML='<h2>รายละเอียดออเดอร์</h2><p role="status">กำลังโหลด</p>';
-      if(narrow.matches&&!sheet.open) sheet.showModal();
+      if(!sheet.open) sheet.showModal();
       try{
         const o=await request('/api/orders/'+link.dataset.order);
         if(signal.aborted||id!==detailId) return;

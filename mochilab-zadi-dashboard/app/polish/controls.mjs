@@ -83,7 +83,10 @@ function attach(form,signal){
   }
   form.addEventListener('zadi:period',event=>{
     refresh(event.detail);
-    if(sheet.open) sheet.close();
+  });
+  form.addEventListener('zadi:dropdown-close',()=>form.requestSubmit());
+  form.addEventListener('change',event=>{
+    if(event.target.matches('select,input[type=search]')) form.requestSubmit();
   });
   const from=form.elements.from,to=form.elements.to;
   const observer=new MutationObserver(()=>{

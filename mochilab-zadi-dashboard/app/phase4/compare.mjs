@@ -58,6 +58,8 @@ export function compareProductSales(a,b,totalDiff) {
     unmatchedCents:totalDiff===null?null:totalDiff-adjusted};
 }
 
+const fullMonth=({from,to})=>from.endsWith('-01')&&from.slice(0,7)===to.slice(0,7)&&moveDay(to,1).endsWith('-01');
+
 export function compareSales(db,url) {
   const p=url.searchParams,hasPair=['aFrom','aTo','bFrom','bTo'].some(key=>p.has(key));
   const b=hasPair?parseWindow(db,url,p.get('bFrom'),p.get('bTo')):salesPeriod(db,url);
@@ -68,25 +70,29 @@ export function compareSales(db,url) {
     [...new Set([...Object.keys(before.sourceChannels),...Object.keys(after.sourceChannels)])];
   const equivalentCoverage=sources.length>0&&sources.every(key=>
     before.sourceChannels[key]===before.days&&after.sourceChannels[key]===after.days);
+  const calendarMonths=fullMonth(a)&&fullMonth(b);
+  const sharedSource=Object.keys(before.sourceChannels).some(key=>Object.hasOwn(after.sourceChannels,key));
+  const calendarComparison=calendarMonths&&sharedSource;
+  const canCompare=equivalentCoverage||calendarComparison;
   const metrics=Object.fromEntries(Object.keys(before.summary).map(key=>{
     const a=before.summary[key],b=after.summary[key];
     const diff=a==null||b==null?null:b-a;
     const average=['aovCents','unitsPerOrder'].includes(key);
-    const growth=diff!==null&&a>0&&equivalentCoverage&&(average||before.days===after.days)?diff/a:null;
+    const growth=diff!==null&&a>0&&canCompare&&(average||calendarComparison||before.days===after.days)?diff/a:null;
     return [key,{a,b,diff,growth}];
   }));
-  if(before.days!==after.days&&equivalentCoverage){
+  if(calendarMonths||before.days!==after.days&&equivalentCoverage){
     for(const [name,key] of [['salesPerDay','salesCents'],['ordersPerDay','orders']]){
       const a=metrics[key].a==null?null:metrics[key].a/before.days;
       const b=metrics[key].b==null?null:metrics[key].b/after.days;
       const diff=a==null||b==null?null:b-a;
-      metrics[name]={a,b,diff,growth:diff!==null&&a>0?diff/a:null};
+      metrics[name]={a,b,diff,growth:canCompare&&diff!==null&&a>0?diff/a:null};
     }
   }
   const drivers=before.observedDays&&after.observedDays?
     compareProductSales(before.products,after.products,metrics.salesCents.diff):null;
   const meta=({period,days,observedDays,sourceChannels,estimate})=>({period,days,observedDays,sourceChannels,estimate});
-  return {a:meta(before),b:meta(after),equivalentCoverage,overlap:a.from<=b.to&&b.from<=a.to,
+  return {a:meta(before),b:meta(after),equivalentCoverage,calendarMonths,calendarComparison,overlap:a.from<=b.to&&b.from<=a.to,
     metrics,drivers,days:Array.from({length:Math.max(before.days,after.days)},(_,i)=>({
       dayIndex:i+1,a:before.series[i]??null,b:after.series[i]??null
     }))};

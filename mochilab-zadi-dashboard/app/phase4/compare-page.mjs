@@ -30,7 +30,7 @@ function driverTable(title,rows) {
 }
 
 function render(root,data){
-  const {a,b,metrics,drivers,equivalentCoverage,overlap}=data;
+  const {a,b,metrics,drivers,equivalentCoverage,calendarMonths,calendarComparison,overlap}=data;
   const rows=definitions.filter(([key])=>Object.hasOwn(metrics,key)).map(([key,label,format])=>{
     const point=metrics[key];
     return {label,before:format(point.a),after:format(point.b),diff:signed(point.diff,format),
@@ -38,14 +38,16 @@ function render(root,data){
   });
   const notes=[
     overlap?'สองช่วงมีวันซ้อนกัน':'',
-    !equivalentCoverage?'แสดงยอดตามข้อมูลที่พบ งด % เมื่อยืนยันขอบเขตข้อมูลไม่ได้':'',
-    a.days!==b.days?'สองช่วงยาวไม่เท่ากัน งด % ของยอดรวม':'',
+    !equivalentCoverage?(calendarComparison?'% เทียบยอดตามข้อมูลที่พบ · ช่องทางหรือวันที่มีข้อมูลอาจต่างกัน':
+      'แสดงยอดตามข้อมูลที่พบ งด % เมื่อยืนยันขอบเขตข้อมูลไม่ได้'):'',
+    calendarMonths?'ค่าเฉลี่ยต่อวันหารด้วยจำนวนวันปฏิทิน':'',
+    a.days!==b.days&&!calendarComparison?'สองช่วงยาวไม่เท่ากัน งด % ของยอดรวม':'',
     a.estimate||b.estimate?'EVE AND BOY เป็นประมาณการ ค่าเฉลี่ยต่อออเดอร์ใช้เฉพาะออเดอร์จริง':''
   ].filter(Boolean);
   root.innerHTML=`<div class="compare-coverage">${coverage('ช่วงฐาน A',a)}${coverage('ช่วงที่เทียบ B',b)}</div>
     ${notes.length?`<p class="shared-scope">${notes.join(' · ')}</p>`:''}
     <div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi"><h2>${row.label}</h2>
-      <strong class="number">${row.after}</strong><p class="meta">ผลต่าง ${row.diff} · ${row.growth}</p></article>`).join('')}</div>
+      <strong class="number">${row.after}</strong><p class="meta">ผลต่าง ${row.diff} ${row.growth==='—'?'':' · '+row.growth}</p></article>`).join('')}</div>
     <section class="panel detail-panel" data-trend-chart><h2>เทียบตามลำดับวัน</h2><div class="trend-body"></div></section>
     <section class="panel detail-panel"><h2>รายละเอียดตัวชี้วัด</h2>
       <div class="table-wrap"><table aria-label="รายละเอียดตัวชี้วัด"><thead><tr>
@@ -84,7 +86,7 @@ export function mount(main,signal){
   for(const [key,form] of Object.entries(forms)) {
     const label=key==='a'?'ช่วงฐาน A':'ช่วงที่เทียบ B';
     pickers[key]=installRange(form,{presets,presetRange,today:()=>presetRange('7').to,signal,
-      id:'compare-'+key,label,maximum:366,onApply:period=>pickers[key].sync(period)});
+      id:'compare-'+key,label,maximum:366,onApply:period=>{pickers[key].sync(period);apply();}});
   }
   async function load(params){
     const id=++sequence;
@@ -104,12 +106,17 @@ export function mount(main,signal){
       }
     }
   }
+  function apply(){
+    const ranges=get();
+    if(Object.values(ranges).every(Boolean)) return load(new URLSearchParams({...ranges,channel:channel.value}));
+  }
   main.querySelector('[data-swap]').addEventListener('click',()=>{
     const {aFrom,aTo,bFrom,bTo}=get();
     set('a',{from:bFrom,to:bTo});
     set('b',{from:aFrom,to:aTo});
+    apply();
   });
-  main.querySelector('[data-compare]').addEventListener('click',()=>load(new URLSearchParams({...get(),channel:channel.value})));
+  channel.addEventListener('zadi:dropdown-close',apply);
   const desktop=matchMedia('(min-width:760px)');
   desktop.addEventListener('change',event=>{
     if(event.matches&&!sequence) void load(new URLSearchParams(location.search));
