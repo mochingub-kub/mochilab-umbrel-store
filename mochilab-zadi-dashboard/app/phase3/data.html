@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f5f4f2">
-<title>ZADI &amp; JO · ข้อมูลยอดขาย</title>
+<title>ZADI &amp; JO · ข้อมูล</title>
 <!-- Embedded fonts, SIL Open Font License 1.1
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -591,6 +591,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 .job-mark.cancelled,.job-mark.duplicate { color: #514a55; background: #eeebef; }
 .failure { color: #8b2635; background: #fbf1f2; border-radius: 6px; padding: 8px; margin: 8px 0 0; }
 .history-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.history-panel > details { margin: 8px 0 16px; }
 .history-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px;
   border-top: 1px solid var(--line); padding: 12px 0; }
 .history-row:last-child { padding-bottom: 0; }
@@ -612,7 +613,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 </style>
 </head>
 <body>
-<a class="skip-link" href="#data-main">ข้ามไปยังข้อมูลยอดขาย</a>
+<a class="skip-link" href="#data-main">ข้ามไปยังหน้านำเข้าข้อมูล</a>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></symbol>
@@ -630,13 +631,13 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
   <span class="sample">ทดสอบในเครื่อง</span>
 </header>
 
-<main class="shell" id="data-main" tabindex="-1"><div class="data-heading"><h1>นำเข้าข้อมูลยอดขาย</h1></div>
+<main class="shell" id="data-main" tabindex="-1"><div class="data-heading"><h1>นำเข้าข้อมูล</h1></div>
     <p id="data-status" role="status"></p><div id="data-content"><div class="data-layout"><section class="panel upload-panel" aria-labelledby="upload-title">
-    <div class="panel-head"><h2 id="upload-title">เพิ่มไฟล์ยอดขาย</h2></div>
+    <div class="panel-head"><h2 id="upload-title">เพิ่มไฟล์ยอดขายหรือการตลาด</h2></div>
     <div class="drop-target" id="drop-target">
       <strong>ลากไฟล์มาวางที่นี่</strong>
-      <label class="upload-button">เลือกไฟล์<input id="pick-files" type="file" accept=".csv,.xlsx" multiple aria-label="เลือกไฟล์ยอดขาย"></label>
-      <small>Shopee และ ZORT .xlsx · TikTok Shop .csv · สูงสุด 8 MB ต่อไฟล์</small>
+      <label class="upload-button">เลือกไฟล์<input id="pick-files" type="file" accept=".csv,.xlsx" multiple aria-label="เลือกไฟล์ยอดขายหรือการตลาด"></label>
+      <small>ยอดขาย Shopee, TikTok Shop, ZORT, EVE AND BOY · การตลาด TikTok Product Analytics และ Shopee Shop Stats · สูงสุด 8 MB ต่อไฟล์</small>
     </div>
 
     </section><section class="panel history-panel" aria-labelledby="history-title">

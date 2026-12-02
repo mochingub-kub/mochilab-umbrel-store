@@ -56,7 +56,7 @@ export function page(kind,demo=false){
 
   const before=base.slice(0,base.indexOf('<main')).replace('</style>',css+'</style>')
     .replace(/<title>.*?<\/title>/,`<title>ZADI &amp; JO · ${escape(title[kind])}</title>`)
-    .replace('href="#data-main"','href="#operations-main"').replace('ข้ามไปยังข้อมูลยอดขาย','ข้ามไปยังเนื้อหา');
+    .replace('href="#data-main"','href="#operations-main"').replace('ข้ามไปยังหน้านำเข้าข้อมูล','ข้ามไปยังเนื้อหา');
   const bottom=base.match(/<nav class="bottom-tabs"[^\n]+/)[0];
   return opsNav(before+`<main class="shell ops" id="operations-main" data-page="${kind}" tabindex="-1">${kind==='orders'?orders(demo):settings(demo)}</main>`+
     bottom+(demo?'':'<script type="module" src="/operations.mjs"></script>')+'</body></html>','/'+kind);

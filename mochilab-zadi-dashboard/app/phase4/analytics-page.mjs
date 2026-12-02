@@ -10,6 +10,7 @@ const defaults={channels:'performance',marketing:'channels'};
 let tab=Object.hasOwn(tabs[page]??{},params.get('tab'))?params.get('tab'):defaults[page];
 let metric=Object.hasOwn(trafficMetrics,params.get('metric'))?params.get('metric'):'impressions';
 let data,sequence=0,visibleRows=50;
+let monthPreset=page==='marketing'&&params.get('compare')==='calendar-month';
 
 function draw(focus) {
   if (!data) return;
@@ -27,7 +28,10 @@ function urlState() {
   if (!data) return;
   const query=new URLSearchParams(data.period);
   if (tab) query.set('tab',tab);
-  if (page==='marketing') query.set('metric',metric);
+  if (page==='marketing') {
+    query.set('metric',metric);
+    if (monthPreset) query.set('compare','calendar-month');
+  }
   history.replaceState(null,'',location.pathname+'?'+query);
 }
 async function load(query) {
@@ -75,12 +79,22 @@ root.addEventListener('change',event=>{
   draw('metric');
   urlState();
 });
+if (page==='marketing') form.addEventListener('click',event=>{
+  const preset=event.target.closest('[data-preset]');
+  if (preset||event.target.closest('.preset-custom')) monthPreset=preset?.dataset.preset==='month';
+});
 form.addEventListener('submit',event=>{
   event.preventDefault();
-  load(new URLSearchParams(new FormData(form)));
+  const query=new URLSearchParams(new FormData(form));
+  if (monthPreset) query.set('compare','calendar-month');
+  load(query);
 });
 form.elements.namedItem('platform')?.addEventListener('change',event=>{
-  load(new URLSearchParams({platform:event.target.value}));
+  if (monthPreset) {
+    const query=new URLSearchParams(new FormData(form));
+    query.set('compare','calendar-month');
+    load(query);
+  } else load(new URLSearchParams({platform:event.target.value}));
 });
 for (const [key,value] of params) {
   const field=form.elements.namedItem(key);

@@ -3,7 +3,7 @@ id: mochilab-zadi-dashboard
 name: ZADI & JO Dashboard
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.1.0"
+version: "0.1.1"
 port: 18083
 storage:
   dataRoot: data
@@ -26,4 +26,8 @@ repo: https://github.com/mochingub-kub/mochilab-umbrel-store
 support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liability
 gallery: []
 dependencies: []
-releaseNotes: First Umbrel package with local SQLite storage and Cloudflare Access.
+releaseNotes: >-
+  หน้าการตลาด เทียบเดือนปฏิทินและแสดงจำนวนวันที่มีข้อมูลของเดือนก่อน
+  แสดงยอดทั้งสองช่วงและงดเปอร์เซ็นต์เมื่อข้อมูลไม่ครบ
+  ระบุ CTR ตามไฟล์ Shopee พร้อมคำอธิบายสำหรับ LIVE
+  หน้าข้อมูล ใช้จุดเดียวสำหรับนำเข้าไฟล์ยอดขายและการตลาด พร้อมตรวจประเภทอัตโนมัติ

@@ -16,6 +16,7 @@ export const trafficMetrics={impressions:'การเห็น / การช�
 const ranges=['Shopee','TikTok','Facebook','Lazada','Thaimart','EVE AND BOY','Other'];
 const channelLabel=c=>c==='TikTok'?'TikTok Shop':c;
 const h=esc;
+const shortMonth=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'UTC'});
 const empty='ยังไม่มีข้อมูลในช่วงนี้';
 const productTypes={Single:'สินค้าปกติ',Bundle:'ชุดสินค้า',Gift:'ของแถม',Tester:'สินค้าทดลอง',Unverified:'ยังไม่ยืนยัน'};
 const deltaMarkup=ratio=>`<span class="${changeClass(ratio)}">${h(changeLabel(ratio))}</span>`;
@@ -24,16 +25,21 @@ function comparableMetric(label,key,data,format=number) {
   return [label,data.summary[key],scope?scope.previous?.[key]:data.comparison?.[key],format,
     scope?scope.current?.[key]:data.summary[key],comparisonScopeNote(scope)];
 }
-const metrics=values=>`<div class="detail-metrics">${values.map(([label,value,before,format=number,deltaNow=value,note])=>{
-  const ratio=displayChange(deltaNow,before,{money:format===money});
-  const base=before===null||before===undefined?'ไม่มีข้อมูลเทียบช่วงก่อน':((ratio===null?'คงที่ · ':'')+'จาก '+format(before)+' ช่วงก่อน');
+const metrics=values=>`<div class="detail-metrics">${values.map(([label,value,before,format=number,deltaNow=value,note,showChange=true,priorLabel='ช่วงก่อน'])=>{
+  const ratio=showChange?displayChange(deltaNow,before,{money:format===money}):null;
+  const base=before===null||before===undefined?'ไม่มีข้อมูลเทียบช่วงก่อน':
+    (showChange&&ratio===null?'คงที่ · ':'')+'จาก '+format(before)+' '+priorLabel;
   return `<article class="panel detail-kpi"><h2>${h(label)}</h2><strong class="number">${h(format(value))}</strong>
     <p class="meta">${ratio===null?'':deltaMarkup(ratio)}<span class="kpi-baseline">${h(base)}</span>${note?`<span class="kpi-scope">${h(note)}</span>`:''}</p></article>`;
 }).join('')}</div>`;
 const numeric=heading=>/^(?:ชิ้น|จำนวน|ยอด|ออเดอร์|เฉลี่ย|มัธยฐาน|สัดส่วน|หน่วย|CTR|คลิก|การเห็น|อัตรา|เปลี่ยนแปลง)/.test(heading);
-const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirstCell=h,moneyColumns=[]}={})=>{
+const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirstCell=h,moneyColumns=[],headerTips={}}={})=>{
   const currency=new Map(moneyColumns.map(column=>[column,moneyColumn(rows.map(row=>row[column]))]));
-  return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${heads.map(k=>`<th scope="col"${numeric(k)?' class="numeric"':''}>${h(k)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
+  const headers=heads.map(key=>{
+    const tip=headerTips[key];
+    return `<th scope="col"${numeric(key)?' class="numeric"':''}${tip?` title="${h(tip)}" aria-description="${h(tip)}"`:''}>${h(key)}</th>`;
+  });
+  return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
 const dots=(title,trend)=>trend?.rows.length?`<section class="panel detail-panel detail-chart" data-dot-chart><div class="panel-head"><h2>${title}</h2><span class="panel-note">เลือกช่วงเพื่อดูยอด</span></div>${plotMarkup()}</section>`:'';
 const panel=(title,body)=>`<section class="panel detail-panel"><h2>${h(title)}</h2>${body}</section>`;
@@ -95,7 +101,9 @@ function channelView(data,tab) {
     dots(trend.unit==='month'?'ยอดขายตามเดือน':'ยอดขายตามวัน',trend)+`<div class="desktop-detail">${tabBar('channels',tab)}${body}</div>`;
 }
 function marketing(data,tab,metric,limit) {
-  const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays}=data;
+  const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays,
+    previousRequestedDays,previousSummary=comparison,calendarComparison,previous}=data;
+  const priorLabel=calendarComparison&&previous?shortMonth.format(new Date(previous.from)):'ช่วงก่อน';
   const basisRows=tab==='traffic'?trafficSources:channels;
   const reach=basisRows.filter(row=>row.impressions!==null);
   const comparable=reach.length===basisRows.length&&new Set(reach.map(row=>row.reachBasis)).size<=1;
@@ -110,19 +118,22 @@ function marketing(data,tab,metric,limit) {
     const scoped=tab==='traffic'?'ข้อมูลแหล่งเข้าชมอยู่ภายในช่องทาง จึงอาจซ้ำกับยอดช่องทาง':'';
     const warning=metric==='impressions'&&!comparable&&basisRows.length?
       '<p class="notice">ฐานการเห็นและการชมอาจต่างกันระหว่างช่องทาง จึงแสดงแยกตามฐานของแต่ละแถว</p>':'';
+    const sourceCtr=data.period?.platform==='Shopee'&&basisRows.some(row=>row.ctrBasis==='อัตราการคลิกตามต้นทาง');
+    const ctrLabel=sourceCtr?'CTR ตามไฟล์ Shopee':'CTR';
+    const headerTips=sourceCtr?{[ctrLabel]:'สำหรับ LIVE จำนวนคลิกตามไฟล์อาจมากกว่ายอดชม จึงมี CTR เกิน 100% ได้'}:{};
     const dataColumns=[
       [trafficMetrics[metric],r=>field(metric)(r[metric])],
       ...(metric!=='gmvCents'?[['ยอดตามแพลตฟอร์ม',r=>r.gmvCents]]:[]),
       ['สัดส่วน',r=>percent(r.share)],
       ...(metric!=='clicks'?[['คลิก',r=>number(r.clicks)]]:[]),
-      ['CTR',r=>percent(r.ctr)],['อัตราซื้อ',r=>percent(r.conversion)]
+      [ctrLabel,r=>percent(r.ctr)],['อัตราซื้อ',r=>percent(r.conversion)]
     ];
     const rows=sourceRows.map(r=>[r.label??r.source??r.name??r.id,
       r.from?[thaiDate(r.from)+' – '+thaiDate(r.to),r.reachBasis].filter(Boolean).join(' · '):r.reachBasis??'—',
       ...dataColumns.map(([,display])=>display(r))]);
     body=panel(tab==='traffic'?'แหล่งเข้าชมภายในช่องทาง':'ผลตามช่องทาง',
       picker+warning+(scoped?`<p class="meta">${scoped}</p>`:'')+
-      table(['แหล่งข้อมูล',tab==='traffic'?'ช่วง / ฐาน':'ฐานการเข้าชม',...dataColumns.map(([label])=>label)],rows,'ตัวเลขการตลาด',{limit,moneyColumns:[metric==='gmvCents'?2:3]}));
+      table(['แหล่งข้อมูล',tab==='traffic'?'ช่วง / ฐาน':'ฐานการเข้าชม',...dataColumns.map(([label])=>label)],rows,'ตัวเลขการตลาด',{limit,moneyColumns:[metric==='gmvCents'?2:3],headerTips}));
   }
   const covered=`มีข้อมูล ${number(coverage.coveredDays)} จาก ${number(coverage.requestedDays)} วัน`;
   const basis=[...new Set([...coverage.periods.map(p=>p.basis),data.ordersBasis,data.buyersBasis].filter(Boolean))];
@@ -130,10 +141,14 @@ function marketing(data,tab,metric,limit) {
     <ul>${[...basis,...data.warnings].map(note=>`<li>${h(note)}</li>`).join('')}</ul>
     <p class="meta">${h(covered)}</p>
     ${data.sources?.length?`<h3>ไฟล์ที่ใช้</h3><ul>${data.sources.map(r=>`<li>${h(r.filename)} · ${h(thaiDate(r.from))} ถึง ${h(thaiDate(r.to))}</li>`).join('')}</ul>`:''}</details>`;
-  const coverageNote=covered+(previousCoveredDays===null||previousCoveredDays===undefined?'':` · ช่วงก่อนมีข้อมูล ${number(previousCoveredDays)} วัน`);
-  return metrics([['ยอดตามแพลตฟอร์ม',summary.gmvCents,comparison?.gmvCents,money],['ออเดอร์ตามไฟล์',summary.orders,comparison?.orders],
-    ['คลิก',summary.clicks,comparison?.clicks]])+
-    `<p class="meta coverage-note">${h(coverageNote)}</p>`+
+  const previousCoverage=previousRequestedDays?
+    ` · ${priorLabel} มีข้อมูล ${number(previousCoveredDays)}/${number(previousRequestedDays)} วัน`:'';
+  const metricCard=(label,key,format=number)=>[
+    label,summary[key],previousSummary?.[key],format,summary[key],null,Boolean(comparison),priorLabel
+  ];
+  return metrics([metricCard('ยอดตามแพลตฟอร์ม','gmvCents',money),metricCard('ออเดอร์ตามไฟล์','orders'),
+    metricCard('คลิก','clicks')])+
+    `<p class="meta coverage-note">${h(covered+previousCoverage)}</p>`+
     (coverage.missingDays>0?`<p class="notice">${h(covered)} · วันที่ขาดยังไม่ทราบยอด</p>`:'')+
     `<div class="desktop-detail">${tabBar('marketing',tab)}${body}</div>`+notes;
 }

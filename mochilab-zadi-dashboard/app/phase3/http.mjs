@@ -15,10 +15,10 @@ export function installUploadFiles(localFiles) {
       '<a href="/data"><svg class="icon" aria-hidden="true"><use href="#i-data"/></svg>ข้อมูล</a>')]);
 }
 
-export function connectUploads(store,localFiles) {
+export function connectUploads(store,localFiles,{marketing}={}) {
   installUploadFiles(localFiles);
   const uploads=new Uploads(store);
-  const route=uploadsRoute(uploads);
+  const route=uploadsRoute(uploads,{marketing});
   if (process.env.ZADI_MANUAL_UPLOAD_TICK!=='1') {
     const timer=setInterval(()=>{
       try { uploads.tick(); } catch (error) { console.error('Upload worker',error.code??error.name); }
@@ -29,7 +29,7 @@ export function connectUploads(store,localFiles) {
   return route;
 }
 
-export function uploadsRoute(uploads,{advance}={}) {
+export function uploadsRoute(uploads,{advance,marketing}={}) {
   return async(req,res,url,json)=>{
     try {
       if (req.method==='POST'&&(req.headers.origin!==(req.origin??'http://'+req.headers.host)||req.headers['x-zadi-upload']!=='1')) {
@@ -43,7 +43,10 @@ export function uploadsRoute(uploads,{advance}={}) {
       }
       if (parts.length===3 && req.method==='POST') {
         if (req.headers['content-type']!=='application/octet-stream') throw new UploadError('ชนิดคำขออัปโหลดไม่ถูกต้อง',415);
-        return json(res,200,uploads.stage(await readUploadBody(req),url.searchParams.get('filename')));
+        const bytes=await readUploadBody(req),filename=url.searchParams.get('filename');
+        const detected=marketing&&url.searchParams.get('detect')==='auto'&&/\.xlsx$/i.test(filename??'')
+          ?marketing.stage(bytes,filename,{allowUnrecognized:true}):null;
+        return json(res,200,detected?{...detected,kind:'marketing'}:uploads.stage(bytes,filename));
       }
       if (parts.length===4 && id==='advance' && req.method==='POST' && advance) {
         await advance();
@@ -63,7 +66,7 @@ export function uploadsRoute(uploads,{advance}={}) {
       }
       throw new UploadError('ไม่พบคำสั่งนี้',404);
     } catch (error) {
-      const status=error instanceof UploadError?error.status:500;
+      const status=Number.isInteger(error.status)?error.status:500;
       if (status===500) console.error('Upload HTTP',error.code??error.name);
       return json(res,status,{error:status===500?'ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง':error.message},
         status===413?{'Connection':'close'}:undefined);
