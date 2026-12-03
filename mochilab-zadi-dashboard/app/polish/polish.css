@@ -782,3 +782,11 @@ body{font-size-adjust:none}
 h1,main h2{font-weight:700}
 .compare-drivers :is(td,th):not(:first-child){white-space:nowrap}
 :is(.ops-filters,.ops-field,main) .dropdown-trigger .dropdown-value{font-weight:400}
+@media(min-width:1001px){
+  /* v0.3.8 fit: one size for the 4 small KPI values, feet on one line, equal-height cards in a row */
+  #overview .kpis .metric:not(.metric-sales) .metric-value{font-size:28px;margin-block:4px 8px}
+  #overview .kpis .metric .metric-foot{margin-top:auto}
+  #overview .products,#overview .channel-share-block{align-self:stretch}
+  #overview .products{display:flex;flex-direction:column}
+  #overview .products .top-bars{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+}
