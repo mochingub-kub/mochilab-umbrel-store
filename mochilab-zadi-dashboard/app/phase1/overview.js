@@ -1,3 +1,4 @@
+import {reportIcon} from '../polish/report-icons.mjs';
 import {campaignLink,channelLink,ordersLink,productLink} from '../polish/drilldown.mjs';
 import {routes} from '../polish/routes.mjs';
 import {request} from './polish/api-client.mjs';
@@ -7,6 +8,11 @@ import {drawTrend,drawContribution} from '../polish/trends.mjs';
 
 export function mount(main,signal) {
   const form = main.querySelector('.live-filters');
+  const labels=main.querySelectorAll('.metric-label');
+  ['sales','orders','average','units','rate'].forEach((icon,i)=>labels[i].insertAdjacentHTML('afterbegin',reportIcon(icon)));
+  for(const [id,icon] of [['daily-title','trend'],['products-title','table'],['channel-title','share']]){
+    main.querySelector('#'+id).insertAdjacentHTML('afterbegin',reportIcon(icon));
+  }
   const status = main.querySelector('#load-status');
   const integer = new Intl.NumberFormat('th-TH');
   const percent = new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
@@ -62,7 +68,15 @@ export function mount(main,signal) {
     scope.querySelector('span').textContent=scopeNote??'';
     scope.hidden=!scopeNote;
     const units=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
-    main.querySelector('[data-units-per-order]').textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);
+    const unitValue=main.querySelector('[data-units-per-order]');
+    unitValue.textContent=data.unitsPerOrder===null?'—':units.format(data.unitsPerOrder);
+    const unitFoot=unitValue.nextElementSibling;
+    unitFoot.replaceChildren();
+    if(data.previousUnitsPerOrder!=null){
+      const change=delta(data.unitsPerOrder,data.previousUnitsPerOrder);
+      if(change!==null) unitFoot.append(deltaNode(change));
+      unitFoot.append(make('span',`จาก ${units.format(data.previousUnitsPerOrder)} ช่วงก่อน`,'comparison kpi-baseline'));
+    }
     const trend=main.querySelector('[data-trend-chart]');
     trend.hidden=!data.hasSalesRows;
     if(data.hasSalesRows) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel,

@@ -1,3 +1,5 @@
+import {reportIcon} from '../polish/report-icons.mjs';
+import {monthlyTrafficChart} from '../polish/marketing-chart.mjs';
 import {productLink} from '../polish/drilldown.mjs';
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
@@ -20,11 +22,15 @@ const shortMonth=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'UTC'})
 const empty='ยังไม่มีข้อมูลในช่วงนี้';
 const productTypes={Single:'สินค้าปกติ',Bundle:'ชุดสินค้า',Gift:'ของแถม',Tester:'สินค้าทดลอง',Unverified:'ยังไม่ยืนยัน'};
 const deltaMarkup=ratio=>`<span class="${changeClass(ratio)}">${h(changeLabel(ratio))}</span>`;
+const metricIcons={
+  'ยอดขาย':'sales','ยอดตามแพลตฟอร์ม':'sales','ออเดอร์':'orders','ออเดอร์ตามไฟล์':'orders',
+  'ยอดเฉลี่ยต่อออเดอร์':'average','ชิ้นต่อออเดอร์':'rate','คลิก':'clicks'
+};
 const metrics=values=>`<div class="detail-metrics">${values.map(([label,value,before,format=number,deltaNow=value,note,showChange=true,priorLabel='ช่วงก่อน'])=>{
   const ratio=showChange?displayChange(deltaNow,before,{money:format===money}):null;
   const base=before===null||before===undefined?'ไม่มีข้อมูลเทียบช่วงก่อน':
     (showChange&&ratio===null&&deltaNow===before?'คงที่ · ':'')+'จาก '+format(before)+' '+priorLabel;
-  return `<article class="panel detail-kpi"><h2>${h(label)}</h2><strong class="number">${h(format(value))}</strong>
+  return `<article class="panel detail-kpi"><h2>${reportIcon(metricIcons[label])}${h(label)}</h2><strong class="number">${h(format(value))}</strong>
     <p class="meta">${ratio===null?'':deltaMarkup(ratio)}<span class="kpi-baseline">${h(base)}</span>${note?`<span class="kpi-scope">${h(note)}</span>`:''}</p></article>`;
 }).join('')}</div>`;
 const numeric=heading=>/^(?:ชิ้น|จำนวน|ยอด|ออเดอร์|เฉลี่ย|มัธยฐาน|สัดส่วน|หน่วย|CTR|คลิก|การเห็น|อัตรา|เปลี่ยนแปลง)/.test(heading);
@@ -37,7 +43,7 @@ const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirst
   return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
 const info=text=>text?`<details class="info-note"><summary aria-label="ข้อมูลเพิ่มเติม">ⓘ</summary><span>${h(text)}</span></details>`:'';
-const panel=(title,body,{id='',note=''}={})=>`<section class="panel detail-panel"${id?` id="${id}"`:''}><div class="report-panel-heading"><h2>${h(title)}</h2>${info(note)}</div>${body}</section>`;
+const panel=(title,body,{id='',note='',icon='table'}={})=>`<section class="panel detail-panel"${id?` id="${id}"`:''}><div class="report-panel-heading"><h2>${reportIcon(icon)}${h(title)}</h2>${info(note)}</div>${body}</section>`;
 const options=(entries,current)=>Object.entries(entries).map(([key,name])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(name)}</option>`).join('');
 export function controls(page,period={}) {
   const market=page==='marketing';
@@ -63,14 +69,8 @@ function productView(data,limit,settingsAvailable) {
       p.previousSalesCents,change(p.salesCents,p.previousSalesCents)]),'ยอดขายรายสินค้า',{limit,formatLastCell:deltaMarkup,
       formatFirstCell:([name,sku])=>`<a class="product-name drill-link" href="${h(productLink(data.period,sku))}" title="${h(name)}">${h(name)}</a><small class="channel-source-note">${h(sku)}</small>`,
       moneyColumns:hasCategories?[5,6]:[4,5]});
-  const groups=categoryRollups.filter(row=>row.salesCents!==0);
-  const max=Math.max(1,...groups.map(row=>Math.abs(row.salesCents)));
-  const groupTotal=groups.reduce((sum,row)=>sum+row.salesCents,0);
-  const bars=`<ul class="category-bars">${groups.map(row=>`<li><span>${h(categoryLabel(row.category))}</span>
-    <span class="category-bar" aria-hidden="true"><i style="--size:${Math.abs(row.salesCents)/max*100}%"></i></span>
-    <b class="category-share number">${groupTotal>0?h(percent(row.salesCents/groupTotal)):'—'}</b>
-    <strong class="number">${h(money(row.salesCents))}</strong><small>${number(row.units)} ชิ้น</small></li>`).join('')}</ul>`;
-  const categoryPanel=hasCategories&&groups.length?panel('ยอดขายตามหมวดหมู่',bars):'';
+  const categoryPanel=hasCategories&&categoryRollups.some(row=>row.salesCents!==0)?
+    panel('ยอดขายตามหมวดหมู่','<div class="contribution category-contribution" data-category-contribution></div>',{icon:'share'}):'';
   const categoryLink=!hasCategories&&visible.length>0&&settingsAvailable?
     '<p class="category-settings"><a href="/manage/settings">ตั้งหมวด</a></p>':'';
   return (visible.length?'':'<p class="report-empty">ยังไม่มีข้อมูลสินค้าในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>')+
@@ -117,13 +117,13 @@ function marketingVisuals(channels){
   const conversion=efficient.length?barList(efficient,{value:row=>row.per100,max:best.per100,
     label:row=>(row.per100<1?perSmall:perClick).format(row.per100)+' ออเดอร์',detail:row=>number(row.clicks)+' คลิก'}):'';
   return `<div class="mk-visuals">
-    <section class="panel mk-card"><h2>ยอดขายมาจากไหน</h2>
+    <section class="panel mk-card"><h2>${reportIcon('share')}ยอดขายมาจากไหน</h2>
       <p class="mk-headline">${h(top.label??top.id)} ทำยอดมากที่สุด <strong>${h(percent(share(top)))}</strong> ของยอดทั้งหมด</p>${sales}</section>
-    ${conversion?`<section class="panel mk-card"><h2>ทุก 100 คลิก ได้กี่ออเดอร์</h2>
+    ${conversion?`<section class="panel mk-card"><h2>${reportIcon('clicks')}ทุก 100 คลิก ได้กี่ออเดอร์</h2>
       <p class="mk-headline">${h(best.label??best.id)} เปลี่ยนคลิกเป็นออเดอร์ได้ดีที่สุด</p>${conversion}</section>`:''}
   </div>`;
 }
-function marketing(data,tab,metric,limit) {
+function marketing(data,tab,metric,limit,monthlyMetric) {
   const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays,
     previousRequestedDays,previousSummary=comparison,calendarComparison,previous}=data;
   const priorLabel=calendarComparison&&previous?shortMonth.format(new Date(previous.from)):'ช่วงก่อน';
@@ -176,7 +176,7 @@ function marketing(data,tab,metric,limit) {
   const previousCoverage=previousRequestedDays?
     ` · ${priorLabel} มีข้อมูล ${number(previousCoveredDays)}/${number(previousRequestedDays)} วัน`:'';
   const basis=[...new Set([...coverage.periods.map(p=>p.basis),data.ordersBasis,data.buyersBasis].filter(Boolean))];
-  const notes=`<details class="panel detail-panel"><summary>ฐานข้อมูลและช่วงที่ครอบคลุม</summary>
+  const notes=`<details class="panel detail-panel" data-marketing-notes><summary>ฐานข้อมูลและช่วงที่ครอบคลุม</summary>
     <ul>${[...basis,...data.warnings].map(note=>`<li>${h(note)}</li>`).join('')}</ul>
     <p class="meta">${h(covered+previousCoverage)}</p>
     ${data.sources?.length?`<h3>ไฟล์ที่ใช้</h3><ul>${data.sources.map(r=>`<li>${h(r.filename)} · ${h(thaiDate(r.from))} ถึง ${h(thaiDate(r.to))}</li>`).join('')}</ul>`:''}</details>`;
@@ -186,11 +186,11 @@ function marketing(data,tab,metric,limit) {
   return metrics([metricCard('ยอดตามแพลตฟอร์ม','gmvCents',money),metricCard('ออเดอร์ตามไฟล์','orders'),
     metricCard('คลิก','clicks')])+
     (coverage.missingDays>0?`<p class="notice">${h(covered+previousCoverage)} · วันที่ขาดยังไม่ทราบยอด</p>`:'')+
-    marketingVisuals(channels)+
+    monthlyTrafficChart(data.monthly,data.period.platform,monthlyMetric)+marketingVisuals(channels)+
     `<div class="desktop-detail">${tabBar('marketing',tab)}${body}</div>`+notes;
 }
-export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false,showZero=false) {
+export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false,showZero=false,monthlyMetric='all') {
   if (page==='products') return productView(data,limit,settingsAvailable);
   if (page==='channels') return channelView(data,showZero);
-  return marketing(data,tab??'channels',metric,limit);
+  return marketing(data,tab??'channels',metric,limit,monthlyMetric);
 }

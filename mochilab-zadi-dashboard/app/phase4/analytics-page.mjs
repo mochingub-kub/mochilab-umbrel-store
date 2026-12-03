@@ -1,7 +1,11 @@
+import {drawContribution} from '/polish/trends.mjs';
+import {categoryLabel} from '/polish/categories.mjs';
 import {mountProductDetail} from './product-page.mjs';
 import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
+
+const categoryColors={skincare:'#c2410c',makeup:'#0f766e',perfume:'#6d28d9',free_gift:'#1d4ed8'};
 
 export function mount(main,signal) {
 
@@ -17,19 +21,28 @@ export function mount(main,signal) {
   const oldTab=page==='channels'&&params.get('tab');
   const legacySection={performance:'channel-performance',basket:'channel-basket',monthly:'channel-monthly'}[oldTab];
   let metric=Object.hasOwn(trafficMetrics,params.get('metric'))?params.get('metric'):'impressions';
+  let monthlyMetric=params.get('monthlyMetric')??'all';
   let data,sequence=0,visibleRows=50,showZero=false;
   let monthPreset=page==='marketing'&&params.get('compare')==='calendar-month';
 
   function draw(focus) {
     if (!data) return;
-    const notes=root.querySelector('details')?.open;
+    const openDetails=['.monthly-values','[data-marketing-notes]'].filter(selector=>root.querySelector(selector)?.open);
     const settingsAvailable=true;
-    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero);
-    if (notes && root.querySelector('details')) root.querySelector('details').open=true;
+    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,monthlyMetric);
+    const category=root.querySelector('[data-category-contribution]');
+    if(category){
+      const groups=data.categoryRollups.filter(row=>row.salesCents!==0).map(row=>({...row,channel:row.category}));
+      drawContribution(category,groups,null,{showUnits:true,label:categoryLabel,groupColor:row=>categoryColors[row.channel]??'#52525b',group:'หมวดหมู่'});
+    }
+    for(const selector of openDetails){
+      const details=root.querySelector(selector);
+      if(details) details.open=true;
+    }
     if(focus==='zero') root.querySelector('[data-show-zero]')?.focus();
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
     if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
-    if(focus==='metric') queueMicrotask(()=>focusControl(root.querySelector('#traffic-metric')));
+    if(focus==='metric'||focus==='monthly') queueMicrotask(()=>focusControl(root.querySelector(focus==='metric'?'#traffic-metric':'#monthly-traffic-metric')));
   }
   function urlState() {
     if (!data) return;
@@ -38,6 +51,7 @@ export function mount(main,signal) {
     if(sku) query.set('sku',sku);
     if (page==='marketing') {
       query.set('metric',metric);
+      if(monthlyMetric!=='all') query.set('monthlyMetric',monthlyMetric);
       if (monthPreset) query.set('compare','calendar-month');
     }
     history.replaceState(history.state,'',location.pathname+'?'+query);
@@ -49,6 +63,7 @@ export function mount(main,signal) {
       const value=await request('/api/'+page+'?'+query);
       if (signal.aborted||run!==sequence) return;
       data=value;
+      if(page==='marketing'&&!['all','clicks',data.period.platform==='Shopee'?'visitors':'impressions'].includes(monthlyMetric)) monthlyMetric='all';
       visibleRows=50;
       for (const [key,result] of Object.entries(data.period)) {
         const field=form.elements.namedItem(key);
@@ -87,6 +102,12 @@ export function mount(main,signal) {
     urlState();
   });
   root.addEventListener('change',event=>{
+    if(event.target.id==='monthly-traffic-metric'){
+      monthlyMetric=event.target.value;
+      draw('monthly');
+      urlState();
+      return;
+    }
     if (event.target.id!=='traffic-metric') return;
     metric=event.target.value;
     draw('metric');

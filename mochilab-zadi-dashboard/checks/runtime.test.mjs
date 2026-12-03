@@ -506,3 +506,49 @@ test('freshness respects the selected range, recent selling history and its end 
   const eve=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30&channel=EVE+AND+BOY'));
   assert.deepEqual(eve.freshness,[{channel:'EVE AND BOY',day:'2026-11-30',daysBehind:0}]);
 });
+
+test('monthly marketing series keeps platform metrics, sources, and partial months independent of date filters', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  const fixtures=[
+    ['oct.xlsx',shopee('01/10/2026 – 25/10/2026')],
+    ['nov.xlsx',shopee('01/11/2026 – 30/11/2026')],
+    ['dec-a.xlsx',shopee('01/12/2026 – 15/12/2026')],
+    ['dec-b.xlsx',shopee('16/12/2026 – 31/12/2026')],
+    ['cross-month.xlsx',shopee('25/01/2027 – 03/02/2027')],
+    ['tiktok.xlsx',tiktok('01/11/2026 – 30/11/2026')],
+  ];
+  for(const [filename,book] of fixtures){
+    const imported=await stage(filename,book);
+    assert.equal(imported.status,200);
+    assert.equal((await confirm(imported.data.job.id)).status,200);
+  }
+  const data=async platform=>(await request('/api/marketing?'+new URLSearchParams({
+    platform,from:'2026-11-01',to:'2026-11-30'
+  }))).data;
+  const shop=await data('Shopee');
+  assert.equal(shop.summary.orders,5);
+  assert.deepEqual(shop.monthly.map(({month,partial,orders,visitors,clicks,impressions})=>
+    [month,partial,orders,visitors,clicks,impressions]),[
+    ['2026-10',true,5,31,10,null],
+    ['2026-11',false,5,31,10,null],
+    ['2026-12',false,10,62,20,null],
+  ]);
+  assert.deepEqual(shop.monthly[0].periods,[{from:'2026-10-01',to:'2026-10-25'}]);
+  assert.equal(shop.monthly[2].periods.length,2);
+  const tt=await data('TikTok');
+  assert.deepEqual(tt.monthly,[{month:'2026-11',periods:[{from:'2026-11-01',to:'2026-11-30'}],
+    partial:false,visitors:null,impressions:20,clicks:10,orders:5}]);
+});
+
+test('comparison ranks product units independently of sales, preserving sales driver totals', async ()=>{
+  const {compareProductSales}=await load('phase4/compare.mjs');
+  const row=(sku,salesCents,units)=>({sku,product:sku,salesCents,units});
+  const before=[row('A',500,2),row('B',1000,1),row('D',100,1)];
+  const after=[row('A',900,1),row('B',1000,5),row('C',0,2)];
+  const result=compareProductSales(before,after,350);
+  assert.deepEqual(result.increase.map(({sku,diff})=>[sku,diff]),[['A',400]]);
+  assert.deepEqual(result.decrease.map(({sku,diff})=>[sku,diff]),[['D',-100]]);
+  assert.equal(result.unmatchedCents,50);
+  assert.deepEqual(result.units.increase.map(({sku,diff,appears})=>[sku,diff,appears]),[['B',4,'both'],['C',2,'b']]);
+  assert.deepEqual(result.units.decrease.map(({sku,diff,appears})=>[sku,diff,appears]),[['A',-1,'both'],['D',-1,'a']]);
+});

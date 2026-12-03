@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {sha256} from '../phase1/store-core.mjs';
 import {parseInsights,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
 
-import {MarketingError,marketingReads} from './marketing-report.mjs';
+import {MarketingError,marketingReads,monthlyMarketingReads} from './marketing-report.mjs';
 export {MarketingError};
 const schema=`
 CREATE TABLE IF NOT EXISTS marketing_imports (
@@ -98,6 +98,9 @@ export class Marketing {
     const bytes=this.originals?this.originals.get(id):this.db.prepare('SELECT bytes FROM marketing_originals WHERE id=?').get(id)?.bytes;
     if (!bytes) throw new MarketingError('ไม่พบไฟล์ต้นฉบับ',404);
     return {filename:row.filename,bytes};
+  }
+  monthly(platform) {
+    return readSync(this.db,monthlyMarketingReads(platform));
   }
   report(url,{includeSourceReports=false}={}) {
     return readSync(this.db,marketingReads(url,{includeSourceReports}));

@@ -168,6 +168,7 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
   return {period,previousPeriod,hasSalesRows:current.length>0,hasPreviousSalesRows:prior.length>0,
     comparable:previousPeriod?(yield* comparableReads(period,previousPeriod,dayRows)):null,
     unitsPerOrder:totals.orders?ratio(sum(current.filter(row=>row.channel!==EVE_CHANNEL),'units'),totals.orders):null,
+    previousUnitsPerOrder:previous.orders?ratio(sum(prior.filter(row=>row.channel!==EVE_CHANNEL),'units'),previous.orders):null,
     rulesRevision:rules.revision,kpis:{current:totals,previous:comparison==='previous'?previous:null},target:null,
     daily:Array.from({length:days},(_,i)=>{
       const date = previousDay(from,i), priorDate = previousDay(first,i);

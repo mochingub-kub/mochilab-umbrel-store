@@ -28,3 +28,30 @@ export function* marketingReads(url,{includeSourceReports=false}={}) {
     .map(row=>({from:row.date_from,to:row.date_to}));
   return report;
 }
+
+export function* monthlyMarketingReads(platform) {
+  const rows=yield allRows(`SELECT p.date_from,p.date_to,i.basis,
+    json_extract(i.report,'$.summary') AS summary
+    FROM marketing_periods p JOIN marketing_imports i USING(id)
+    WHERE p.platform=? AND substr(p.date_from,1,7)=substr(p.date_to,1,7)
+    ORDER BY p.date_from`,platform);
+  const months=new Map();
+  for(const row of rows){
+    const month=row.date_from.slice(0,7);
+    if(!months.has(month)) months.set(month,[]);
+    months.get(month).push(row);
+  }
+  return [...months].map(([month,files])=>{
+    const periods=files.map(row=>({from:row.date_from,to:row.date_to}));
+    const summaries=files.map(row=>JSON.parse(row.summary));
+    const sameBasis=files.every(row=>row.basis===files[0].basis);
+    const totals=Object.fromEntries(['visitors','impressions','clicks','orders'].map(key=>[key,
+      sameBasis&&summaries.every(summary=>Number.isFinite(summary?.[key]))?
+        summaries.reduce((sum,summary)=>sum+summary[key],0):null
+    ]));
+    const days=periods.reduce((sum,{from,to})=>sum+(Date.parse(to)-Date.parse(from))/86400000+1,0);
+    const end=new Date(month+'-01T00:00:00Z');
+    end.setUTCMonth(end.getUTCMonth()+1,0);
+    return {month,periods,partial:days<end.getUTCDate(),...totals};
+  });
+}

@@ -1,25 +1,32 @@
 <main class="shell compare-page pending-page" id="overview" data-page="compare" tabindex="-1">
-  <h1>เปรียบเทียบสองช่วง</h1>
-  <section class="panel desktop-feature" aria-label="ตัวกรองเปรียบเทียบ">
-    <div class="compare-presets" role="group" aria-label="ช่วงเปรียบเทียบสำเร็จรูป">
-      <button type="button" class="compare-action" data-pair="month">เดือนนี้ vs เดือนก่อน</button>
-      <button type="button" class="compare-action" data-pair="year">vs ช่วงเดียวกันปีก่อน</button>
-      <span class="meta" data-pair-note></span>
+  <header class="compare-header">
+    <div class="compare-heading">
+      <h1>เปรียบเทียบสองช่วง</h1>
+      <div class="compare-caption desktop-feature">
+        <p data-compare-caption></p>
+        <details class="info-note" data-compare-info hidden><summary aria-label="ข้อมูลที่ครอบคลุมและวิธีเปรียบเทียบ">ⓘ</summary><span></span></details>
+      </div>
     </div>
-    <div class="compare-filters">
-      <form class="shared-filter-form compare-period" data-compare-period="a" aria-label="ช่วงฐาน">
-        <input type="hidden" name="from"><input type="hidden" name="to">
-      </form>
-      <button type="button" class="compare-action" data-swap aria-label="สลับช่วงฐานและช่วงที่เทียบ">สลับช่วง</button>
-      <form class="shared-filter-form compare-period" data-compare-period="b" aria-label="ช่วงที่เทียบ">
-        <input type="hidden" name="from"><input type="hidden" name="to">
-      </form>
-      <label class="range-field"><span class="filter-label">ช่องทาง</span><select data-channel data-multi-channel>
-        <option value="all">ทุกช่องทาง</option><option>Shopee</option><option value="TikTok">TikTok Shop</option>
-        <option>Facebook</option><option>Lazada</option><option>Thaimart</option><option>EVE AND BOY</option><option>Other</option>
-      </select></label>
-    </div>
-  </section>
+    <section class="desktop-feature compare-controls" aria-label="ตัวกรองเปรียบเทียบ">
+      <div class="compare-presets" role="group" aria-label="ช่วงเปรียบเทียบสำเร็จรูป">
+        <button type="button" class="compare-action" data-pair="month">เดือนนี้ vs เดือนก่อน</button>
+        <button type="button" class="compare-action" data-pair="year">vs ช่วงเดียวกันปีก่อน</button>
+      </div>
+      <div class="compare-filters">
+        <form class="shared-filter-form compare-period" data-compare-period="a" aria-label="ช่วงฐาน">
+          <input type="hidden" name="from"><input type="hidden" name="to">
+        </form>
+        <button type="button" class="compare-action" data-swap aria-label="สลับช่วงฐานและช่วงที่เทียบ">สลับช่วง</button>
+        <form class="shared-filter-form compare-period" data-compare-period="b" aria-label="ช่วงที่เทียบ">
+          <input type="hidden" name="from"><input type="hidden" name="to">
+        </form>
+        <label class="range-field"><span class="filter-label">ช่องทาง</span><select data-channel data-multi-channel>
+          <option value="all">ทุกช่องทาง</option><option>Shopee</option><option value="TikTok">TikTok Shop</option>
+          <option>Facebook</option><option>Lazada</option><option>Thaimart</option><option>EVE AND BOY</option><option>Other</option>
+        </select></label>
+      </div>
+    </section>
+  </header>
   <p class="report-empty desktop-feature" role="status" data-compare-status></p>
   <div class="desktop-feature" data-compare-content></div>
 </main>

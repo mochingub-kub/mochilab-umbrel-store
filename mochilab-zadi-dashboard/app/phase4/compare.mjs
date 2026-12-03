@@ -48,14 +48,24 @@ export function compareProductSales(a,b,totalDiff) {
   const before=new Map(a.map(row=>[row.sku,row])),after=new Map(b.map(row=>[row.sku,row]));
   const rows=[...new Set([...before.keys(),...after.keys()])].map(sku=>{
     const prior=before.get(sku),current=after.get(sku);
-    const a=prior?.salesCents??0,b=current?.salesCents??0;
-    return {sku,name:current?.product||prior?.product||sku,a,b,diff:b-a,
-      appears:prior&&current?'both':prior?'a':'b'};
-  }).filter(row=>row.diff!==0);
-  const adjusted=rows.reduce((sum,row)=>sum+row.diff,0);
-  return {increase:rows.filter(row=>row.diff>0).sort((a,b)=>b.diff-a.diff).slice(0,8),
-    decrease:rows.filter(row=>row.diff<0).sort((a,b)=>a.diff-b.diff).slice(0,8),
-    unmatchedCents:totalDiff===null?null:totalDiff-adjusted};
+    const product={sku,name:current?.product||prior?.product||sku,appears:prior&&current?'both':prior?'a':'b'};
+    return {product,prior,current};
+  });
+  function rank(key){
+    const changes=rows.map(({product,prior,current})=>{
+      const a=prior?.[key]??0,b=current?.[key]??0;
+      return {...product,a,b,diff:b-a};
+    }).filter(row=>row.diff!==0);
+    return {
+      increase:changes.filter(row=>row.diff>0).sort((a,b)=>b.diff-a.diff).slice(0,8),
+      decrease:changes.filter(row=>row.diff<0).sort((a,b)=>a.diff-b.diff).slice(0,8),
+      adjusted:changes.reduce((sum,row)=>sum+row.diff,0)
+    };
+  }
+  const {increase,decrease,adjusted}=rank('salesCents');
+  const units=rank('units');
+  return {increase,decrease,unmatchedCents:totalDiff===null?null:totalDiff-adjusted,
+    units:{increase:units.increase,decrease:units.decrease}};
 }
 
 const fullMonth=({from,to})=>from.endsWith('-01')&&from.slice(0,7)===to.slice(0,7)&&moveDay(to,1).endsWith('-01');
