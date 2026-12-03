@@ -185,7 +185,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     }
     const step=Math.max(1,Math.ceil((rows.length-1)/4));
     dates.replaceChildren(...rows.flatMap((row,i)=>{
-      if(i!==0&&i!==rows.length-1&&(i%step!==0||rows.length-1-i<step/2)) return [];
+      if(i!==0&&i!==rows.length-1&&(i%step!==0||rows.length-1-i<step*0.75)) return [];
       const label=element('span','',relativeDays?'วันที่ '+row.dayIndex:dateLabel(row.date,monthly));
       label.style.left=x(i)/10+'%';
       if(i===0||i===rows.length-1) label.dataset.edge=i===0?'first':'last';

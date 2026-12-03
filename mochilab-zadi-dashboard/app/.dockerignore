@@ -13,6 +13,9 @@
 !phase4b/*.*
 !polish/
 !polish/*.*
+!polish/fonts/
+!polish/fonts/*.woff2
+!polish/fonts/OFL.txt
 !icons/
 !icons/*.png
 !icons/*.svg

@@ -2,7 +2,10 @@ import {readFileSync} from 'node:fs';
 import {routes,section} from './routes.mjs';
 
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-const css=read('polish.css');
+// LINE Seed Sans TH (SIL OFL 1.1, polish/fonts/OFL.txt). page-assets.mjs moves each data URL into a cached /fonts/ file.
+const fontFace=([file,weight])=>`@font-face{font-family:'LINE Seed Sans TH';font-style:normal;font-weight:${weight};font-display:swap;`+
+  `src:url(data:font/woff2;base64,${readFileSync(new URL('fonts/LINESeedSansTH_W_'+file+'.woff2',import.meta.url)).toString('base64')}) format('woff2')}`;
+const css=[['Rg','100 500'],['Bd','550 700'],['XBd','750 900']].map(fontFace).join('\n')+'\n'+read('polish.css');
 const groups={
   insights:[['products','สินค้า'],['channels','ช่องทาง'],['orders','คำสั่งซื้อ']],
   growth:[['campaigns','ปฏิทินแคมเปญ'],['marketing','วิเคราะห์แพลตฟอร์ม']],
