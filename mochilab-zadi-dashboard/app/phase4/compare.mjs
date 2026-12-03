@@ -4,6 +4,8 @@ import {channelWhere,selectedChannels} from '../phase1/channel-scope.mjs';
 import {salesPeriod} from './sales.mjs';
 import {dailySales,moveDay,salesCoverage} from '../phase1/daily-coverage.mjs';
 
+import {fullCalendarMonth} from '../polish/dates.mjs';
+
 export {moveDay};
 
 export function parseWindow(db,url,from,to) {
@@ -65,7 +67,7 @@ export function compareProductSales(a,b,totalDiff) {
     units:{increase:units.increase,decrease:units.decrease}};
 }
 
-const fullMonth=({from,to})=>from.endsWith('-01')&&from.slice(0,7)===to.slice(0,7)&&moveDay(to,1).endsWith('-01');
+
 
 export function compareSales(db,url) {
   const p=url.searchParams,hasPair=['aFrom','aTo','bFrom','bTo'].some(key=>p.has(key));
@@ -77,7 +79,7 @@ export function compareSales(db,url) {
     [...new Set([...Object.keys(before.sourceChannels),...Object.keys(after.sourceChannels)])];
   const equivalentCoverage=sources.length>0&&sources.every(key=>
     before.sourceChannels[key]===before.days&&after.sourceChannels[key]===after.days);
-  const calendarMonths=fullMonth(a)&&fullMonth(b);
+  const calendarMonths=fullCalendarMonth(a)&&fullCalendarMonth(b);
   const sharedSource=Object.keys(before.sourceChannels).some(key=>Object.hasOwn(after.sourceChannels,key));
   const calendarComparison=calendarMonths&&sharedSource;
   const canCompare=equivalentCoverage||calendarComparison;

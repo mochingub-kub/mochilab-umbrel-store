@@ -4,7 +4,7 @@ import {productLink} from '../polish/drilldown.mjs';
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
 import {money,moneyColumn} from '../polish/money.mjs';
-import {change,changeClass,changeLabel,displayChange} from '../polish/delta.mjs';
+import {change,deltaIndicator,displayChange} from '../polish/delta.mjs';
 import {esc} from '../phase3/data-view.mjs';
 
 const numeral=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
@@ -21,7 +21,7 @@ const h=esc;
 const shortMonth=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'UTC'});
 const empty='ยังไม่มีข้อมูลในช่วงนี้';
 const productTypes={Single:'สินค้าปกติ',Bundle:'ชุดสินค้า',Gift:'ของแถม',Tester:'สินค้าทดลอง',Unverified:'ยังไม่ยืนยัน'};
-const deltaMarkup=ratio=>`<span class="${changeClass(ratio)}">${h(changeLabel(ratio))}</span>`;
+const deltaMarkup=deltaIndicator;
 const metricIcons={
   'ยอดขาย':'sales','ยอดตามแพลตฟอร์ม':'sales','ออเดอร์':'orders','ออเดอร์ตามไฟล์':'orders',
   'ยอดเฉลี่ยต่อออเดอร์':'average','ชิ้นต่อออเดอร์':'rate','คลิก':'clicks'
@@ -36,11 +36,12 @@ const metrics=values=>`<div class="detail-metrics">${values.map(([label,value,be
 const numeric=heading=>/^(?:ชิ้น|จำนวน|ยอด|ออเดอร์|เฉลี่ย|มัธยฐาน|สัดส่วน|หน่วย|CTR|คลิก|การเห็น|อัตรา|เปลี่ยนแปลง)/.test(heading);
 const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirstCell=h,moneyColumns=[],headerTips={}}={})=>{
   const currency=new Map(moneyColumns.map(column=>[column,moneyColumn(rows.map(row=>row[column]))]));
-  const headers=heads.map(key=>{
+  const isNumeric=(key,i)=>numeric(key)||currency.has(i);
+  const headers=heads.map((key,i)=>{
     const tip=headerTips[key];
-    return `<th scope="col"${numeric(key)?' class="numeric"':''}${tip?` title="${h(tip)}" aria-description="${h(tip)}"`:''}>${h(key)}</th>`;
+    return `<th scope="col"${isNumeric(key,i)?' class="numeric"':''}${tip?` title="${h(tip)}" aria-description="${h(tip)}"`:''}>${h(key)}</th>`;
   });
-  return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
+  return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${isNumeric(heads[i],i)?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
 const info=text=>text?`<details class="info-note"><summary aria-label="ข้อมูลเพิ่มเติม">${controlIcon('info')}</summary><span>${h(text)}</span></details>`:'';
 const panel=(title,body,{id='',note='',icon='table'}={})=>`<section class="panel detail-panel"${id?` id="${id}"`:''}><div class="report-panel-heading"><h2>${reportIcon(icon)}${h(title)}</h2>${info(note)}</div>${body}</section>`;
@@ -52,7 +53,7 @@ export function controls(page,period={}) {
     <label>ถึง <input name="to" type="hidden" data-date-be value="${h(period.to)}" data-required></label>
     <label>${market?'แพลตฟอร์ม':'ช่องทาง'} <select name="${market?'platform':'channel'}"${market?'':' data-multi-channel'}>${market?
       options({TikTok:'TikTok Shop',Shopee:'Shopee'},period.platform):
-      options({all:'ทั้งหมด',...Object.fromEntries(ranges.map(c=>[c,channelLabel(c)]))},period.channel)}</select></label>
+      options({all:'ทุกช่องทาง',...Object.fromEntries(ranges.map(c=>[c,channelLabel(c)]))},period.channel)}</select></label>
     </form>`;
 }
 function tabBar(page,active) {
@@ -81,7 +82,7 @@ function channelView(data,showZero) {
   const {summary,channels,baskets,monthly,zeroValue=[]}=data;
   const visible=channels.filter(row=>showZero||row.salesCents!==0);
   const toggle=channels.some(row=>row.salesCents===0)?
-    `<button class="plain" type="button" data-show-zero aria-pressed="${showZero}">${showZero?'ซ่อน':'แสดง'}ช่องทางที่ไม่มียอด</button>`:'';
+    `<button class="channel-zero-toggle" type="button" role="switch" data-show-zero aria-checked="${showZero}">แสดงช่องทางที่ไม่มียอด</button>`:'';
   const samples=zeroValue.filter(row=>row.samples||row.freeGiftLines).map(row=>
     `${channelLabel(row.channel)} · ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์ · ของแถม ${number(row.freeGiftLines)} บรรทัด`);
   const estimate=channels.find(row=>row.note)?.note;
@@ -96,7 +97,7 @@ function channelView(data,showZero) {
       ...visible.map(c=>r.channels[c.channel]??0)]),'ยอดขายรายเดือน',{moneyColumns:[1,...visible.map((_,i)=>i+4)]});
   return (summary.units===0&&summary.salesCents===0?'<p class="report-empty">ยังไม่มีข้อมูลยอดขายในช่วงนี้ ลองเปลี่ยนตัวกรอง</p>':'')+
     `<div class="desktop-detail channel-sections">${panel('ประสิทธิภาพแต่ละช่องทาง',toggle+performance,{id:'channel-performance',note:notes})}
-      ${panel('มูลค่าต่อออเดอร์',basket,{id:'channel-basket'})}${panel('ยอดขายรายเดือน',months,{id:'channel-monthly'})}</div>`;
+      ${panel('มูลค่าต่อออเดอร์',basket,{id:'channel-basket'})}${data.period.from.slice(0,7)!==data.period.to.slice(0,7)?panel('ยอดขายรายเดือน',months,{id:'channel-monthly'}):''}</div>`;
 }
 const barList=(rows,{value,label,detail,max})=>`<ul class="mk-bars">${rows.map(row=>`<li>
   <span class="mk-name">${h(row.label??row.id)}</span>

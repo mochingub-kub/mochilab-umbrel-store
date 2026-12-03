@@ -189,7 +189,15 @@ export function mount(main,signal) {
         tr.dataset.sku=items[index].sku;
         tr.dataset.observed=String(items[index].observed);
       }});
-      if(kind==='sku') showCatalog(form);
+      if(kind==='sku'){
+        const more=form.querySelector('[data-more-sku]')??document.createElement('button');
+        more.type='button';
+        more.className='action';
+        more.dataset.moreSku='';
+        more.textContent='แสดงเพิ่ม';
+        root(form).after(more);
+        showCatalog(form);
+      }
       showEmpty(form);
     }
     function showEmpty(form){
@@ -201,9 +209,15 @@ export function mount(main,signal) {
         root(form).append(note);
       }
     }
+    let catalogLimit=16;
     function showCatalog(form){
       const all=form.querySelector('[data-show-all]').checked||!state.catalog.some(item=>item.observed);
-      for(const row of table(form).rows) row.hidden=!all&&row.dataset.observed==='false';
+      let count=0;
+      for(const row of table(form).rows){
+        const included=all||row.dataset.observed==='true';
+        row.hidden=!included||++count>catalogLimit;
+      }
+      form.querySelector('[data-more-sku]').hidden=count<=catalogLimit;
     }
     function serialize(form){
       const kind=form.dataset.settings;
@@ -230,6 +244,14 @@ export function mount(main,signal) {
           event.target.closest('tr').remove();
           showEmpty(form);
         }
+        if(kind==='sku'&&event.target.hasAttribute('data-more-sku')){
+          const rows=[...table(form).rows];
+          const last=rows.findLastIndex(row=>!row.hidden);
+          catalogLimit+=16;
+          showCatalog(form);
+          const firstNew=rows.slice(last+1).find(row=>!row.hidden);
+          if(firstNew) focusControl(firstNew.querySelector('input,select'));
+        }
         if(event.target.hasAttribute('data-add')){
           const row=table(form).insertRow();
           for(const cell of cells(kind,blank[kind])) row.insertCell().innerHTML=cell;
@@ -238,7 +260,10 @@ export function mount(main,signal) {
         }
       });
       form.addEventListener('change',event=>{
-        if(kind==='sku'&&event.target.hasAttribute('data-show-all')) showCatalog(form);
+        if(kind==='sku'&&event.target.hasAttribute('data-show-all')){
+          catalogLimit=16;
+          showCatalog(form);
+        }
         if(kind==='fields'&&event.target.name==='source') event.target.closest('tr').querySelector('[name=field]').innerHTML=
           options(state.fieldOptions[event.target.value]);
       });
