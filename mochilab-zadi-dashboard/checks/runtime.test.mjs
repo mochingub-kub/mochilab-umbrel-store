@@ -186,12 +186,13 @@ function tiktok(range, gmv=80) {
   ]});
 }
 
-function shopee(range) {
+function shopee(range,{daily=[],totals=[5,31,10]}={}) {
   const metric=['ที่มาของการเข้าชม','ยอดขาย (THB)','คำสั่งซื้อทั้งหมด','จำนวนผู้ซื้อ','การเข้าชม Live','จำนวนคลิก','อัตราการคลิก'];
   return workbook({
     'ชำระเงินแล้ว':[
       ['วันที่','ยอดขายทั้งหมด (THB)','คำสั่งซื้อทั้งหมด','# ของผู้ซื้อ','จำนวนผู้เยี่ยมชม','จำนวนคลิก','คำสั่งซื้อที่ยกเลิก','ยอดขายที่ยกเลิก'],
-      [range,80,5,4,31,10,0,0]
+      [range,80,totals[0],4,totals[1],totals[2],0,0],
+      ...(daily.length?[[],['วันที่','คำสั่งซื้อทั้งหมด','จำนวนผู้เยี่ยมชม','จำนวนคลิก'],...daily]:[])
     ],
     'แหล่งที่มา':[
       ['ประเภทคำสั่งซื้อ'],['ชำระเงินแล้ว'],
@@ -551,4 +552,54 @@ test('comparison ranks product units independently of sales, preserving sales dr
   assert.equal(result.unmatchedCents,50);
   assert.deepEqual(result.units.increase.map(({sku,diff,appears})=>[sku,diff,appears]),[['B',4,'both'],['C',2,'b']]);
   assert.deepEqual(result.units.decrease.map(({sku,diff,appears})=>[sku,diff,appears]),[['A',-1,'both'],['D',-1,'a']]);
+});
+
+test('Shopee daily traffic comes from the active original and preserves the source period totals', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  const importFile=async (name,range,series)=>{
+    const imported=await stage(name,shopee(range,series));
+    assert.equal(imported.status,200);
+    assert.equal((await confirm(imported.data.job.id)).status,200);
+  };
+  await importFile('original.xlsx','01/11/2026 – 03/11/2026',{
+    daily:[['01-11-2026','2','21','4'],['03-11-2026','3','22','6']]
+  });
+  await importFile('older-summary.xlsx','04/11/2026 – 05/11/2026');
+  const get=async (from,to)=>(await request('/api/marketing?'+new URLSearchParams({platform:'Shopee',from,to}))).data;
+  const whole=await get('2026-11-01','2026-11-03');
+  const {orders,visitors,clicks}=whole.summary;
+  assert.deepEqual({orders,visitors,clicks},{orders:5,visitors:31,clicks:10});
+  const daily=whole.daily.series;
+  assert.deepEqual(daily,[
+    {date:'2026-11-01',orders:2,visitors:21,clicks:4},
+    {date:'2026-11-02',orders:null,visitors:null,clicks:null},
+    {date:'2026-11-03',orders:3,visitors:22,clicks:6},
+  ]);
+  const totals=Object.fromEntries(['orders','visitors','clicks'].map(key=>[key,daily.reduce((sum,row)=>sum+(row[key]??0),0)]));
+  assert.deepEqual(totals,{orders:5,visitors:43,clicks:10});
+  assert.equal(totals.visitors-visitors,12);
+  const subset=await get('2026-11-02','2026-11-05');
+  assert.equal(subset.daily.series.length,4);
+  assert.deepEqual(subset.daily.series[1],daily[2]);
+  assert.deepEqual(subset.daily.unavailable,[{from:'2026-11-04',to:'2026-11-05'}]);
+  await importFile('replacement.xlsx','01/11/2026 – 03/11/2026',{
+    totals:[9,31,19],daily:[['02-11-2026','9','31','19']]
+  });
+  const replacement=await get('2026-11-01','2026-11-03');
+  assert.deepEqual(replacement.daily.series.map(row=>row.orders),[null,9,null]);
+  assert.equal(replacement.summary.orders,9);
+});
+
+test('Shopee daily parser selects the matching status sheet and rejects duplicate dates', async ()=>{
+  const {parseShopeeDaily}=await load('review-20261112/test-source/lib/insights-engine.mjs');
+  const header=['วันที่','คำสั่งซื้อทั้งหมด','จำนวนผู้เยี่ยมชม','จำนวนคลิก'];
+  const scope={from:'2026-11-01',to:'2026-11-03',basis:'ทั้งหมด'};
+  const book=workbook({'ทั้งหมด':[header,['01/11/2026',0,8,2],['2026-11-03',3,22,6]],
+    'ชำระเงินแล้ว':[header,['01/11/2026',9,99,99]]});
+  assert.deepEqual(parseShopeeDaily(book,scope),[
+    {date:'2026-11-01',orders:0,visitors:8,clicks:2},
+    {date:'2026-11-03',orders:3,visitors:22,clicks:6}
+  ]);
+  const duplicate=workbook({'ทั้งหมด':[header,['01/11/2026',0,8,2],['2026-11-01',3,22,6]]});
+  assert.throws(()=>parseShopeeDaily(duplicate,scope),/วันที่ซ้ำ/);
 });

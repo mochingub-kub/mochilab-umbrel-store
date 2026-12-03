@@ -148,6 +148,37 @@ export function parseInsights(bytes,fileName,{allowUnrecognized=false}={}){
  if(tt.length>1)throw new Error('มีหลายตาราง TikTok กรุณาใช้ไฟล์ Product Analytics ต้นฉบับ');
  if(tt.length)return tiktok(tt[0]);if(sh)return shopee(tables);throw new Error('ไม่ใช่ไฟล์วิเคราะห์การตลาดที่รองรับ กรุณาใช้ Product Analytics TikTok หรือ Shop Stats Shopee');
 }
+// The store summary and the repeated daily table share the same columns.
+const SHOPEE_DAILY_HEADERS={orders:'คำสั่งซื้อทั้งหมด',visitors:'จำนวนผู้เยี่ยมชม',clicks:'จำนวนคลิก'};
+export function parseShopeeDaily(bytes,{basis,from,to}){
+ if(!['ชำระเงินแล้ว','ทั้งหมด'].includes(basis)) return [];
+ validateInsightsFile(bytes,'shopee.xlsx');
+ const book=XLSX.read(bytes,{type:'array',sheets:[basis],sheetRows:384,nodim:true,cellDates:true});
+ const sheet=book.Sheets[basis];
+ if(!sheet) return [];
+ const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
+ const daily=new Map();
+ let columns;
+ for(const row of rows){
+  const dayCol=row.findIndex(value=>same(value,'วันที่'));
+  if(dayCol>=0){
+   const metrics=Object.entries(SHOPEE_DAILY_HEADERS).map(([key,header])=>[key,find(row,[header])]);
+   columns=metrics.every(([,col])=>col>=0)?{dayCol,metrics}:null;
+   continue;
+  }
+  if(!columns) continue;
+  const cell=row[columns.dayCol];
+  const dateParts=text(cell).match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  const date=cell instanceof Date?cell.toISOString().slice(0,10):dateParts?
+   `${dateParts[3]}-${dateParts[2]}-${dateParts[1]}`:text(cell);
+  if(!validDate(date)||date<from||date>to) continue;
+  if(daily.has(date)) throw new Error('วันที่ซ้ำในข้อมูลรายวัน Shopee');
+  daily.set(date,{date,...Object.fromEntries(columns.metrics.map(([key,col])=>[
+   key,number(row[col],SHOPEE_DAILY_HEADERS[key],{integer:true})
+  ]))});
+ }
+ return [...daily.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
 export function insightsPeriod(url,latest){
  const platform=url.searchParams.get('platform')??'TikTok';if(!['TikTok','Shopee'].includes(platform))throw new Error('แพลตฟอร์มไม่ถูกต้อง');
  const from=url.searchParams.get('from')??latest?.fromDate??new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date()),to=url.searchParams.get('to')??latest?.toDate??from;

@@ -21,15 +21,15 @@ export function mount(main,signal) {
   const oldTab=page==='channels'&&params.get('tab');
   const legacySection={performance:'channel-performance',basket:'channel-basket',monthly:'channel-monthly'}[oldTab];
   let metric=Object.hasOwn(trafficMetrics,params.get('metric'))?params.get('metric'):'impressions';
-  let monthlyMetric=params.get('monthlyMetric')??'all';
+  let chartMetric=params.get('chartMetric')??params.get('monthlyMetric')??'all';
   let data,sequence=0,visibleRows=50,showZero=false;
   let monthPreset=page==='marketing'&&params.get('compare')==='calendar-month';
 
   function draw(focus) {
     if (!data) return;
-    const openDetails=['.monthly-values','[data-marketing-notes]'].filter(selector=>root.querySelector(selector)?.open);
+    const openDetails=['.traffic-values','[data-marketing-notes]'].filter(selector=>root.querySelector(selector)?.open);
     const settingsAvailable=true;
-    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,monthlyMetric);
+    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,chartMetric);
     const category=root.querySelector('[data-category-contribution]');
     if(category){
       const groups=data.categoryRollups.filter(row=>row.salesCents!==0).map(row=>({...row,channel:row.category}));
@@ -42,7 +42,7 @@ export function mount(main,signal) {
     if(focus==='zero') root.querySelector('[data-show-zero]')?.focus();
     if (focus==='tab') root.querySelector('[aria-pressed="true"]')?.focus();
     if (focus==='more') (root.querySelector('[data-more]')??root.querySelector('.table-wrap'))?.focus();
-    if(focus==='metric'||focus==='monthly') queueMicrotask(()=>focusControl(root.querySelector(focus==='metric'?'#traffic-metric':'#monthly-traffic-metric')));
+    if(focus==='metric'||focus==='chart') queueMicrotask(()=>focusControl(root.querySelector(focus==='metric'?'#traffic-metric':'#traffic-chart-metric')));
   }
   function urlState() {
     if (!data) return;
@@ -51,7 +51,7 @@ export function mount(main,signal) {
     if(sku) query.set('sku',sku);
     if (page==='marketing') {
       query.set('metric',metric);
-      if(monthlyMetric!=='all') query.set('monthlyMetric',monthlyMetric);
+      if(chartMetric!=='all') query.set('chartMetric',chartMetric);
       if (monthPreset) query.set('compare','calendar-month');
     }
     history.replaceState(history.state,'',location.pathname+'?'+query);
@@ -63,7 +63,7 @@ export function mount(main,signal) {
       const value=await request('/api/'+page+'?'+query);
       if (signal.aborted||run!==sequence) return;
       data=value;
-      if(page==='marketing'&&!['all','clicks',data.period.platform==='Shopee'?'visitors':'impressions'].includes(monthlyMetric)) monthlyMetric='all';
+      if(page==='marketing'&&!['all','clicks',data.period.platform==='Shopee'?'visitors':'impressions'].includes(chartMetric)) chartMetric='all';
       visibleRows=50;
       for (const [key,result] of Object.entries(data.period)) {
         const field=form.elements.namedItem(key);
@@ -102,9 +102,9 @@ export function mount(main,signal) {
     urlState();
   });
   root.addEventListener('change',event=>{
-    if(event.target.id==='monthly-traffic-metric'){
-      monthlyMetric=event.target.value;
-      draw('monthly');
+    if(event.target.id==='traffic-chart-metric'){
+      chartMetric=event.target.value;
+      draw('chart');
       urlState();
       return;
     }

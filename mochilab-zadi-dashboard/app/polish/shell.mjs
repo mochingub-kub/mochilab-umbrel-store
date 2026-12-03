@@ -15,7 +15,7 @@ const link=([key,text,group],active)=>`<a href="${routes[key]}"${group?` data-se
   group?group===section(active)?' aria-current="location"':'':routes[key]===active?' aria-current="page"':''}>${text}</a>`;
 const items=(rows,active)=>rows.map(row=>`<li>${link(row,active)}</li>`).join('');
 const navigation=(mobile,active)=>{
-  const rows=mobile?[['overview','ภาพรวม'],['orders','ออเดอร์'],['data','อัปโหลด'],['campaigns','แคมเปญ']]:
+  const rows=mobile?[['overview','ภาพรวม'],['orders','ออเดอร์'],['data','อัปโหลด'],['campaigns','แคมเปญ','growth']]:
     [['overview','ภาพรวม','overview'],['products','เจาะลึก','insights'],['compare','เปรียบเทียบ','compare'],['marketing','การตลาด &amp; แคมเปญ','growth']];
   return `<nav class="${mobile?'bottom-tabs':'top-tabs'} zadi-nav" aria-label="หน้าหลัก"><ul class="tab-list">${items(rows,active)}</ul></nav>`;
 };

@@ -1,5 +1,5 @@
-import {reportIcon} from '../polish/report-icons.mjs';
-import {monthlyTrafficChart} from '../polish/marketing-chart.mjs';
+import {controlIcon,reportIcon} from '../polish/report-icons.mjs';
+import {marketingTrafficChart} from '../polish/marketing-chart.mjs';
 import {productLink} from '../polish/drilldown.mjs';
 import {thaiDate} from '../polish/dates.mjs';
 import {categoryLabel} from '../polish/categories.mjs';
@@ -42,7 +42,7 @@ const table=(heads,rows,description,{limit=Infinity,formatLastCell=h,formatFirst
   });
   return `<div class="table-wrap" tabindex="0"><table aria-label="${h(description)}"><thead><tr>${headers.join('')}</tr></thead><tbody>${rows.length?rows.slice(0,limit).map(row=>`<tr>${row.map((v,i)=>`<td${numeric(heads[i])?' class="numeric"':''}>${currency.has(i)?h(currency.get(i)(v)):i===heads.length-1?formatLastCell(v):i===0?formatFirstCell(v):h(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">${empty}</td></tr>`}</tbody></table></div>${rows.length>limit?`<button class="plain" type="button" data-more>แสดงเพิ่ม (ตอนนี้ ${number(limit)} จาก ${number(rows.length)} แถว)</button>`:''}`;
 };
-const info=text=>text?`<details class="info-note"><summary aria-label="ข้อมูลเพิ่มเติม">ⓘ</summary><span>${h(text)}</span></details>`:'';
+const info=text=>text?`<details class="info-note"><summary aria-label="ข้อมูลเพิ่มเติม">${controlIcon('info')}</summary><span>${h(text)}</span></details>`:'';
 const panel=(title,body,{id='',note='',icon='table'}={})=>`<section class="panel detail-panel"${id?` id="${id}"`:''}><div class="report-panel-heading"><h2>${reportIcon(icon)}${h(title)}</h2>${info(note)}</div>${body}</section>`;
 const options=(entries,current)=>Object.entries(entries).map(([key,name])=>`<option value="${h(key)}" ${key===current?'selected':''}>${h(name)}</option>`).join('');
 export function controls(page,period={}) {
@@ -123,7 +123,7 @@ function marketingVisuals(channels){
       <p class="mk-headline">${h(best.label??best.id)} เปลี่ยนคลิกเป็นออเดอร์ได้ดีที่สุด</p>${conversion}</section>`:''}
   </div>`;
 }
-function marketing(data,tab,metric,limit,monthlyMetric) {
+function marketing(data,tab,metric,limit,chartMetric) {
   const {summary,channels,products,trafficSources,coverage,comparison,previousCoveredDays,
     previousRequestedDays,previousSummary=comparison,calendarComparison,previous}=data;
   const priorLabel=calendarComparison&&previous?shortMonth.format(new Date(previous.from)):'ช่วงก่อน';
@@ -183,14 +183,14 @@ function marketing(data,tab,metric,limit,monthlyMetric) {
   const metricCard=(label,key,format=number)=>[
     label,summary[key],previousSummary?.[key],format,summary[key],null,Boolean(comparison),priorLabel
   ];
-  return metrics([metricCard('ยอดตามแพลตฟอร์ม','gmvCents',money),metricCard('ออเดอร์ตามไฟล์','orders'),
+  return '<div class="marketing-summary">'+metrics([metricCard('ยอดตามแพลตฟอร์ม','gmvCents',money),metricCard('ออเดอร์ตามไฟล์','orders'),
     metricCard('คลิก','clicks')])+
     (coverage.missingDays>0?`<p class="notice">${h(covered+previousCoverage)} · วันที่ขาดยังไม่ทราบยอด</p>`:'')+
-    monthlyTrafficChart(data.monthly,data.period.platform,monthlyMetric)+marketingVisuals(channels)+
-    `<div class="desktop-detail">${tabBar('marketing',tab)}${body}</div>`+notes;
+    '</div>'+marketingTrafficChart(data,chartMetric)+'<div class="marketing-breakdown">'+marketingVisuals(channels)+
+    `<div class="desktop-detail">${tabBar('marketing',tab)}${body}</div>`+notes+'</div>';
 }
-export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false,showZero=false,monthlyMetric='all') {
+export function render(page,data,tab,metric='impressions',limit=50,settingsAvailable=false,showZero=false,chartMetric='all') {
   if (page==='products') return productView(data,limit,settingsAvailable);
   if (page==='channels') return channelView(data,showZero);
-  return marketing(data,tab??'channels',metric,limit,monthlyMetric);
+  return marketing(data,tab??'channels',metric,limit,chartMetric);
 }

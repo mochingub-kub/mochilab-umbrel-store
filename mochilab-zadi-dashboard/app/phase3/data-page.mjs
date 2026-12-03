@@ -1,3 +1,4 @@
+import {enhanceReportIcons} from '/polish/report-icons.mjs';
 import {request} from '/polish/api-client.mjs';
 import {busy,canConfirm,content} from './data-view.mjs';
 
@@ -17,6 +18,7 @@ export function mount(main,signal) {
     const focus=document.activeElement;
     const key=focus?.dataset?.pick??focus?.dataset?.cancel;
     root.innerHTML=content({queue,history,marketingHistory,hasMore:next!==null});
+    enhanceReportIcons(root);
     root.querySelectorAll('details').forEach((node,i)=>{if (opened[i]!==undefined) node.open=opened[i];});
     if (key) [...root.querySelectorAll('[data-pick],[data-cancel]')]
       .find(el=>(el.dataset.pick??el.dataset.cancel)===key)?.focus({preventScroll:true});

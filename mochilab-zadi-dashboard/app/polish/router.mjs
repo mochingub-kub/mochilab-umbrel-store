@@ -1,3 +1,4 @@
+import {enhanceReportIcons} from './report-icons.mjs';
 import {routes,pageKeys,section} from './routes.mjs';
 import {installDropdowns} from './dropdown.mjs';
 import {enhanceControls} from './controls.mjs';
@@ -88,6 +89,7 @@ function highlight(path){
 async function mount(main,module){
   controller=new AbortController();
   const {signal}=controller;
+  enhanceReportIcons(main);
   enhanceControls(main,signal);
   installDropdowns(main,signal);
   mountExports(main,signal);

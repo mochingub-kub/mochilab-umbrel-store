@@ -1,7 +1,7 @@
 import {readSync} from '../phase1/read-query.mjs';
 import {randomUUID} from 'node:crypto';
 import {sha256} from '../phase1/store-core.mjs';
-import {parseInsights,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
+import {parseInsights,parseShopeeDaily,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
 
 import {MarketingError,marketingReads,monthlyMarketingReads} from './marketing-report.mjs';
 export {MarketingError};
@@ -27,6 +27,7 @@ export class Marketing {
     this.store=store;
     this.db=store.db;
     this.originals=originals;
+    this.dailyCache=new Map();
     if(!originals) this.db.exec(schema);
   }
   row(id) {
@@ -98,6 +99,35 @@ export class Marketing {
     const bytes=this.originals?this.originals.get(id):this.db.prepare('SELECT bytes FROM marketing_originals WHERE id=?').get(id)?.bytes;
     if (!bytes) throw new MarketingError('ไม่พบไฟล์ต้นฉบับ',404);
     return {filename:row.filename,bytes};
+  }
+  shopeeDaily({from,to}) {
+    const sources=this.db.prepare(`SELECT p.id,p.date_from,p.date_to,i.basis
+      FROM marketing_periods p JOIN marketing_imports i USING(id)
+      WHERE p.platform='Shopee' AND p.date_from<=? AND p.date_to>=? ORDER BY p.date_from`).all(to,from);
+    const points=new Map();
+    const unavailable=[];
+    for(const row of sources){
+      let daily=this.dailyCache.get(row.id);
+      if(daily===undefined){
+        const bytes=this.originals?this.originals.get(row.id):
+          this.db.prepare('SELECT bytes FROM marketing_originals WHERE id=?').get(row.id)?.bytes;
+        try{
+          daily=bytes?parseShopeeDaily(bytes,{basis:row.basis,from:row.date_from,to:row.date_to}):[];
+        }catch{
+          daily=[];
+        }
+        this.dailyCache.set(row.id,daily);
+        if(this.dailyCache.size>24) this.dailyCache.delete(this.dailyCache.keys().next().value);
+      }
+      if(!daily.length) unavailable.push({from:row.date_from,to:row.date_to});
+      for(const point of daily) if(point.date>=from&&point.date<=to) points.set(point.date,point);
+    }
+    const series=[];
+    for(let t=Date.parse(from),end=Date.parse(to);t<=end;t+=86400000){
+      const date=new Date(t).toISOString().slice(0,10);
+      series.push(points.get(date)??{date,orders:null,visitors:null,clicks:null});
+    }
+    return {series,unavailable};
   }
   monthly(platform) {
     return readSync(this.db,monthlyMarketingReads(platform));
