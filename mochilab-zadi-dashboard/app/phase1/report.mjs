@@ -1,16 +1,13 @@
+import {dailySales,moveDay as previousDay,salesCoverageReads} from './daily-coverage.mjs';
 import {allRows,firstRow,readSync} from './read-query.mjs';
 import { EVE_CHANNEL,EVE_NOTE } from './eve.mjs';
 import {channelWhere,includesChannel} from './channel-scope.mjs';
 import { catalogReads } from './catalog-view.mjs';
 const basketLabels = ['ต่ำกว่า ฿350','฿350–699','฿700–999','฿1,000 ขึ้นไป'];
-const previousDay = (date, offset) => {
-  const day = new Date(date+'T00:00:00Z');
-  day.setUTCDate(day.getUTCDate()+offset);
-  return day.toISOString().slice(0,10);
-};
-export const trendBreakdown = rows=>Object.fromEntries(rows.map(row=>[
-  row.channel,{salesCents:row.sales,orders:row.orders}
-]));
+export const trendBreakdown=(rows,covered)=>Object.fromEntries([
+  ...[...(covered??[])].map(channel=>[channel,{salesCents:0,orders:channel===EVE_CHANNEL?null:0}]),
+  ...rows.map(row=>[row.channel,{salesCents:row.sales,orders:row.channel===EVE_CHANNEL?null:row.orders}])
+]);
 export const lengthOf = (from,to) => (Date.parse(to)-Date.parse(from))/86400000+1;
 const sum = (rows,key)=>rows.reduce((total,row)=>total+row[key],0);
 const ratio = (top,bottom)=>bottom?top/bottom:0;
@@ -155,6 +152,7 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
     .map(item=>[item.sku,item.salesCents]));
   const totals = counts(current), previous = counts(prior);
   const currentDays = by(current,'day'), previousDays = by(prior,'day');
+  const covered=yield* salesCoverageReads(scanStart,to,channel,dayRows);
   const channels = channelSummary(current,totals.salesCents);
   const priorChannels = new Map(channelSummary(prior,previous.salesCents).map(item=>[item.channel,item.salesCents]));
   const salesByChannel = new Map(channels.map(item=>[item.channel,item.salesCents]));
@@ -173,9 +171,9 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
     daily:Array.from({length:days},(_,i)=>{
       const date = previousDay(from,i), priorDate = previousDay(first,i);
       const today=currentDays.get(date)??[], before=previousDays.get(priorDate)??[];
-      return {date,salesCents:sum(today,'sales'),orders:sum(today,'orders'),byChannel:trendBreakdown(today),
-        previousSalesCents:previousPeriod?sum(before,'sales'):null,
-        previousOrders:previousPeriod?sum(before,'orders'):null};
+      const compared=dailySales(before,previousPeriod?covered.get(priorDate):null);
+      return {date,...dailySales(today,covered.get(date)),byChannel:trendBreakdown(today,covered.get(date)),
+        previousSalesCents:compared.salesCents,previousOrders:compared.orders};
     }),attention:{pendingReturns:sum(current,'returns'),unknownSkuIssues:sum(current,'unknown_sku'),
       missingZortMatches:sum(current,'missing_zort'),channelDropThreshold:0.20,channelDrops},
     topProducts:currentProducts.slice(0,5).map(item=>{

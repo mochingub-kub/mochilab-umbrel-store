@@ -42,7 +42,14 @@ export function enhanceReportIcons(root){
   for(const [selector,icon] of Object.entries(controls)){
     for(const element of root.querySelectorAll(selector)){
       if(icon==='info') element.replaceChildren();
-      if(icon==='download') element.querySelector('span[aria-hidden]')?.remove();
+      if(icon==='download'){
+        const label=document.createElement('span');
+        label.className='download-label';
+        label.textContent='ดาวน์โหลด';
+        element.replaceChildren(label);
+        element.title=label.textContent;
+        element.setAttribute('aria-label',label.textContent);
+      }
       element.insertAdjacentHTML('afterbegin',controlIcon(icon));
     }
   }

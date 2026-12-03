@@ -1,3 +1,4 @@
+import {channelLabel} from '/polish/dropdown.mjs';
 import {monthPair,yearPair} from '/polish/compare-presets.mjs';
 import {ordersLink} from '/polish/drilldown.mjs';
 import {request} from '/polish/api-client.mjs';
@@ -23,7 +24,7 @@ const datedRange=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',ye
 const date=iso=>new Date(iso+'T00:00:00Z');
 const dates=(period,format)=>format.formatRange(date(period.from),date(period.to));
 const icons={salesCents:'sales',orders:'orders',aovCents:'average',unitsPerOrder:'rate'};
-const coverage=(label,window)=>`ช่วง ${label} พบข้อมูล ${window.observedDays}/${window.days} วัน`;
+const coverage=(label,window)=>`ช่วง ${label} พบข้อมูล ${window.coveredDays}/${window.days} วัน`;
 
 function driverTable(title,rows,format) {
   return `<section class="panel detail-panel"><h2>${title}</h2>
@@ -53,7 +54,7 @@ function render(main,root,data,unitMode){
   });
   const sameYear=new Set([a.period.from,a.period.to,b.period.from,b.period.to].map(day=>day.slice(0,4))).size===1;
   const dateFormat=sameYear?shortDate:datedRange;
-  main.querySelector('[data-compare-caption]').textContent=`เทียบ ${dates(b.period,dateFormat)} กับ ${dates(a.period,dateFormat)}`;
+  main.querySelector('[data-compare-caption]').textContent=`เทียบ ${dates(b.period,dateFormat)} กับ ${dates(a.period,dateFormat)} · ${b.period.channel==='all'?'ทุกช่องทาง':channelLabel(b.period.channel)}`;
   const notes=[
     coverage('ฐาน A',a),coverage('ที่เทียบ B',b),
     overlap?'สองช่วงมีวันซ้อนกัน':'',
@@ -84,7 +85,7 @@ function render(main,root,data,unitMode){
       </div></div><div data-driver-tables></div>`:''}`;
   if(drivers) renderDrivers(root.querySelector('[data-driver-tables]'),drivers,unitMode);
   const trend=root.querySelector('[data-trend-chart]');
-  if(!a.observedDays&&!b.observedDays){
+  if(!a.coveredDays&&!b.coveredDays){
     trend.querySelector('.trend-body').textContent='ยังไม่มีข้อมูลทั้งสองช่วง ลองเปลี่ยนตัวกรอง';
     return;
   }
@@ -159,7 +160,18 @@ export function mount(main,signal){
     apply();
   });
   channel.addEventListener('zadi:dropdown-close',apply);
+  const presetMenu=main.querySelector('.compare-presets-menu');
+  document.addEventListener('pointerdown',event=>{
+    if(!presetMenu.contains(event.target)) presetMenu.open=false;
+  },{signal});
+  presetMenu.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!presetMenu.open) return;
+    presetMenu.open=false;
+    presetMenu.querySelector('summary').focus();
+  },{signal});
   for(const button of main.querySelectorAll('[data-pair]')) button.addEventListener('click',()=>{
+    presetMenu.open=false;
+    presetMenu.querySelector('summary').focus();
     const {bFrom,bTo}=get();
     const today=presetRange('month').to;
     const pair=button.dataset.pair==='month'?monthPair(today):yearPair(bFrom&&bTo?{from:bFrom,to:bTo}:presetRange('month'));

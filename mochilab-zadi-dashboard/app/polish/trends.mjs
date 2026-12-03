@@ -88,7 +88,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   const total={label:relativeDays?'ช่วง B':'รวม',ink:'var(--brand)',read:(row,key)=>row[key]};
   const prior={label:relativeDays?'ช่วง A':'ช่วงก่อน',ink:'var(--previous-line,#c4c4c8)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
   const channels=names.map(name=>({name,label:channelName(name)+(name===estimate?' (ประมาณการ)':''),
-    ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??0}));
+    ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??(monthly?0:null)}));
   const series=[total,...channels,...(compare?[prior]:[])];
   const hidden=new Set();
   let key=root.dataset.metric==='orders'?'orders':'salesCents',selected=0;

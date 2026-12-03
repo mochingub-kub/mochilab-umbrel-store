@@ -1,3 +1,4 @@
+import {installReportHeader} from './report-header.mjs';
 import {enhanceReportIcons} from './report-icons.mjs';
 import {routes,pageKeys,section} from './routes.mjs';
 import {installDropdowns} from './dropdown.mjs';
@@ -92,6 +93,7 @@ async function mount(main,module){
   enhanceReportIcons(main);
   enhanceControls(main,signal);
   installDropdowns(main,signal);
+  installReportHeader(main,signal);
   mountExports(main,signal);
   await module.mount(main,signal);
   if(!signal.aborted) {

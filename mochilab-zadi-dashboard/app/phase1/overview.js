@@ -78,8 +78,8 @@ export function mount(main,signal) {
       unitFoot.append(make('span',`จาก ${units.format(data.previousUnitsPerOrder)} ช่วงก่อน`,'comparison kpi-baseline'));
     }
     const trend=main.querySelector('[data-trend-chart]');
-    trend.hidden=!data.hasSalesRows;
-    if(data.hasSalesRows) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel,
+    trend.hidden=!data.daily.some(row=>row.salesCents!=null);
+    if(!trend.hidden) drawTrend(trend,data.daily,{compare:!!prior,channel:data.period.channel,
       onDay:row=>ordersLink(row.date,data.period.channel),campaigns:context?.campaigns??[],campaignLink});
     drawContribution(main.querySelector('[data-contribution]'),data.channels,channel=>channelLink(data.period,channel));
     const {pendingReturns,unknownSkuIssues,missingZortMatches,channelDrops,channelDropThreshold}=data.attention;

@@ -105,6 +105,7 @@ export class Marketing {
       FROM marketing_periods p JOIN marketing_imports i USING(id)
       WHERE p.platform='Shopee' AND p.date_from<=? AND p.date_to>=? ORDER BY p.date_from`).all(to,from);
     const points=new Map();
+    const coverage=[];
     const unavailable=[];
     for(const row of sources){
       let daily=this.dailyCache.get(row.id);
@@ -119,13 +120,16 @@ export class Marketing {
         this.dailyCache.set(row.id,daily);
         if(this.dailyCache.size>24) this.dailyCache.delete(this.dailyCache.keys().next().value);
       }
-      if(!daily.length) unavailable.push({from:row.date_from,to:row.date_to});
+      const period={from:row.date_from,to:row.date_to};
+      if(daily.length) coverage.push(period);
+      else unavailable.push(period);
       for(const point of daily) if(point.date>=from&&point.date<=to) points.set(point.date,point);
     }
     const series=[];
     for(let t=Date.parse(from),end=Date.parse(to);t<=end;t+=86400000){
       const date=new Date(t).toISOString().slice(0,10);
-      series.push(points.get(date)??{date,orders:null,visitors:null,clicks:null});
+      const missing=coverage.some(period=>period.from<=date&&period.to>=date)?0:null;
+      series.push(points.get(date)??{date,orders:missing,visitors:missing,clicks:missing});
     }
     return {series,unavailable};
   }

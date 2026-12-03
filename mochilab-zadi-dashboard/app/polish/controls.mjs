@@ -31,6 +31,8 @@ function attach(form,signal){
   form.classList.add('shared-filter-form');
   const range=installRange(form,{presets:options,presetRange,today:todayBangkok,signal,order});
   for(const label of form.querySelectorAll('label')){
+    const input=label.querySelector('select');
+    if(input) label.dataset.field=input.name;
     const caption=label.firstChild;
     if(caption?.nodeType===Node.TEXT_NODE&&caption.textContent.trim()){
       caption.replaceWith(text('span','filter-label',caption.textContent.trim()));
@@ -79,6 +81,7 @@ function attach(form,signal){
   }
   form.addEventListener('zadi:period',event=>{
     refresh(event.detail);
+    main.dispatchEvent(new CustomEvent('zadi:period',{detail:event.detail}));
   });
   form.addEventListener('zadi:dropdown-close',()=>form.requestSubmit());
   form.addEventListener('change',event=>{

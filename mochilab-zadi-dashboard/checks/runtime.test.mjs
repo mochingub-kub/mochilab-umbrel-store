@@ -150,7 +150,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
     const rows=report.daily??report.trend.rows;
     assert.equal(rows.reduce((sum,row)=>sum+row.previousOrders,0),(report.kpis?.previous??report.comparison).orders);
     for(const row of rows) for(const key of ['salesCents','orders']){
-      assert.equal(Object.values(row.byChannel).reduce((sum,channel)=>sum+channel[key],0),row[key]);
+      assert.equal(Object.values(row.byChannel).reduce((sum,channel)=>sum+channel[key],0),row[key]??0);
     }
   }
   if (process.env.ZADI_TEST_SNAPSHOT) {
@@ -572,7 +572,7 @@ test('Shopee daily traffic comes from the active original and preserves the sour
   const daily=whole.daily.series;
   assert.deepEqual(daily,[
     {date:'2026-11-01',orders:2,visitors:21,clicks:4},
-    {date:'2026-11-02',orders:null,visitors:null,clicks:null},
+    {date:'2026-11-02',orders:0,visitors:0,clicks:0},
     {date:'2026-11-03',orders:3,visitors:22,clicks:6},
   ]);
   const totals=Object.fromEntries(['orders','visitors','clicks'].map(key=>[key,daily.reduce((sum,row)=>sum+(row[key]??0),0)]));
@@ -586,7 +586,7 @@ test('Shopee daily traffic comes from the active original and preserves the sour
     totals:[9,31,19],daily:[['02-11-2026','9','31','19']]
   });
   const replacement=await get('2026-11-01','2026-11-03');
-  assert.deepEqual(replacement.daily.series.map(row=>row.orders),[null,9,null]);
+  assert.deepEqual(replacement.daily.series.map(row=>row.orders),[0,9,0]);
   assert.equal(replacement.summary.orders,9);
 });
 
@@ -602,4 +602,44 @@ test('Shopee daily parser selects the matching status sheet and rejects duplicat
   ]);
   const duplicate=workbook({'ทั้งหมด':[header,['01/11/2026',0,8,2],['2026-11-01',3,22,6]]});
   assert.throws(()=>parseShopeeDaily(duplicate,scope),/วันที่ซ้ำ/);
+});
+
+test('daily sales charts distinguish covered zero days, separate uploads, and unknown days', async t=>{
+  const {Store}=await load('phase1/store.mjs');
+  const {overview}=await load('phase1/report.mjs');
+  const {compareSales}=await load('phase4/compare.mjs');
+  const {productsReport,channelsReport}=await load('phase4/sales.mjs');
+  const {productDetail}=await load('phase4/drilldown.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'zadi-coverage-'));
+  const {db}=new Store(join(dir,'coverage.sqlite'));
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+  db.exec(`INSERT INTO import_batches VALUES (1,'hash1','shopee','first.xlsx'),(2,'hash2','shopee','second.xlsx');
+    INSERT INTO source_orders VALUES (1,'shopee','Shopee','synthetic-a','2026-11-01',1,'{}'),
+      (2,'shopee','Shopee','synthetic-b','2026-11-03',1,'{}'),(3,'shopee','Shopee','synthetic-c','2026-11-05',2,'{}');
+    INSERT INTO sales_day_channel VALUES
+      ('2026-11-01','Shopee',1000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+      ('2026-11-03','Shopee',2000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+      ('2026-11-05','Shopee',1000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}');
+    INSERT INTO sales_day_channel_sku VALUES ('2026-11-01','Shopee','DEMO','สินค้า Y',1000,1,1)`);
+  const period={from:'2026-11-01',to:'2026-11-06',channel:'Shopee'};
+  const sales=[1000,0,2000,null,1000,null],orders=[1,0,1,null,1,null];
+  function expectSeries(rows){
+    assert.deepEqual(rows.map(row=>row.salesCents),sales);
+    assert.deepEqual(rows.map(row=>row.orders),orders);
+  }
+  const url=new URL('http://local/?'+new URLSearchParams(period));
+  const compared=compareSales(db,url);
+  const overviewReport=overview(db,period.from,period.to,period.channel);
+  expectSeries(compared.days.map(row=>row.b));
+  expectSeries(overviewReport.daily);
+  expectSeries(productsReport(db,period).trend.rows);
+  expectSeries(channelsReport(db,period).trend.rows);
+  assert.equal(compared.b.coveredDays,4);
+  assert.equal(compared.b.observedDays,3);
+  assert.equal(compared.metrics.salesCents.b,4000);
+  assert.deepEqual(overviewReport.daily[1].byChannel,{Shopee:{salesCents:0,orders:0}});
+  url.searchParams.set('sku','DEMO');
+  assert.deepEqual(productDetail(db,url).daily.map(row=>row.salesCents),[1000,0,0,null,0,null]);
+  url.searchParams.set('channel','TikTok');
+  assert.ok(productDetail(db,url).daily.every(row=>row.salesCents===null&&row.orders===null));
 });

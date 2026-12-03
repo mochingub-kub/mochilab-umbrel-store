@@ -2,12 +2,10 @@ import {rangeSummary,lengthOf} from '../phase1/report.mjs';
 import {EVE_CHANNEL,EVE_NOTE} from '../phase1/eve.mjs';
 import {channelWhere,selectedChannels} from '../phase1/channel-scope.mjs';
 import {salesPeriod} from './sales.mjs';
+import {dailySales,moveDay,salesCoverage} from '../phase1/daily-coverage.mjs';
 
-export function moveDay(date,days) {
-  const value=new Date(date+'T00:00:00Z');
-  value.setUTCDate(value.getUTCDate()+days);
-  return value.toISOString().slice(0,10);
-}
+export {moveDay};
+
 export function parseWindow(db,url,from,to) {
   if(!from||!to) throw Object.assign(new Error('เลือกวันเริ่มและวันสิ้นสุดของทั้งสองช่วง'),{status:400});
   const request=new URL(url);
@@ -27,17 +25,16 @@ export function salesWindow(db,period) {
     groups.get(row.day).push(row);
     observed.set(row.channel,(observed.get(row.channel)??0)+1);
   }
+  const coverage=salesCoverage(db,from,to,channel,rows);
   const series=Array.from({length:days},(_,i)=>{
     const date=moveDay(from,i);
-    const points=groups.get(date)??[];
-    return {date,salesCents:points.length?points.reduce((sum,row)=>sum+row.sales,0):null,
-      orders:points.some(row=>row.channel!==EVE_CHANNEL)?points.reduce((sum,row)=>sum+row.orders,0):null};
+    return {date,...dailySales(groups.get(date),coverage.get(date))};
   });
   const {summary,products}=rangeSummary(db,from,to,channel);
   const withoutOrders=!summary.orders;
   const observedDays=groups.size;
   const sourceChannels=Object.fromEntries(observed);
-  return {period,days,observedDays,sourceChannels,series,products,
+  return {period,days,observedDays,coveredDays:coverage.size,sourceChannels,series,products,
     estimate:observed.has(EVE_CHANNEL)?EVE_NOTE:null,
     summary:{salesCents:observedDays?summary.salesCents:null,
       units:observedDays?summary.units:null,orders:rows.some(row=>row.channel!==EVE_CHANNEL)?summary.orders:null,
@@ -101,7 +98,7 @@ export function compareSales(db,url) {
   }
   const drivers=before.observedDays&&after.observedDays?
     compareProductSales(before.products,after.products,metrics.salesCents.diff):null;
-  const meta=({period,days,observedDays,sourceChannels,estimate})=>({period,days,observedDays,sourceChannels,estimate});
+  const meta=({period,days,observedDays,coveredDays,sourceChannels,estimate})=>({period,days,observedDays,coveredDays,sourceChannels,estimate});
   return {a:meta(before),b:meta(after),equivalentCoverage,calendarMonths,calendarComparison,overlap:a.from<=b.to&&b.from<=a.to,
     metrics,drivers,days:Array.from({length:Math.max(before.days,after.days)},(_,i)=>({
       dayIndex:i+1,a:before.series[i]??null,b:after.series[i]??null
