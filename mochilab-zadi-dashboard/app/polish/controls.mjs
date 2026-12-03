@@ -1,3 +1,4 @@
+import {controlIcon} from './report-icons.mjs';
 import {channelLabel} from './dropdown.mjs';
 import {installRange} from './range-picker.mjs';
 
@@ -30,6 +31,8 @@ function attach(form,signal){
   form.classList.add('shared-filter-form');
   const range=installRange(form,{presets:options,presetRange,today:todayBangkok,signal,order});
   for(const label of form.querySelectorAll('label')){
+    const input=label.querySelector('select');
+    if(input) label.dataset.field=input.name;
     const caption=label.firstChild;
     if(caption?.nodeType===Node.TEXT_NODE&&caption.textContent.trim()){
       caption.replaceWith(text('span','filter-label',caption.textContent.trim()));
@@ -39,14 +42,9 @@ function attach(form,signal){
   mobile.setAttribute('aria-haspopup','dialog');
   mobile.setAttribute('aria-controls','report-filter-sheet');
   const current=text('span','filter-scope');
-  if(order) {
-    const label=text('span','filter-toggle-label','ค้นหา');
-    mobile.replaceChildren(label,current);
-  } else {
-    const chev=text('span','filter-chevron','⌄');
-    chev.setAttribute('aria-hidden','true');
-    mobile.replaceChildren(current,chev);
-  }
+  if(order) mobile.replaceChildren(text('span','filter-toggle-label','ค้นหา'),current);
+  else mobile.replaceChildren(current);
+  mobile.insertAdjacentHTML('afterbegin',controlIcon(order?'search':'calendar'));
   if(order) returnPoint.before(mobile);else main.append(mobile);
   const sheet=text('dialog','filter-sheet');
   sheet.id='report-filter-sheet';
@@ -83,6 +81,7 @@ function attach(form,signal){
   }
   form.addEventListener('zadi:period',event=>{
     refresh(event.detail);
+    main.dispatchEvent(new CustomEvent('zadi:period',{detail:event.detail}));
   });
   form.addEventListener('zadi:dropdown-close',()=>form.requestSubmit());
   form.addEventListener('change',event=>{

@@ -2,7 +2,10 @@ import {readFileSync} from 'node:fs';
 import {routes,section} from './routes.mjs';
 
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-const css=read('polish.css');
+// LINE Seed Sans TH (SIL OFL 1.1, polish/fonts/OFL.txt). page-assets.mjs moves each data URL into a cached /fonts/ file.
+const fontFace=([file,weight])=>`@font-face{font-family:'LINE Seed Sans TH';font-style:normal;font-weight:${weight};font-display:swap;`+
+  `src:url(data:font/woff2;base64,${readFileSync(new URL('fonts/LINESeedSansTH_W_'+file+'.woff2',import.meta.url)).toString('base64')}) format('woff2')}`;
+const css=[['Rg','100 500'],['Bd','550 700'],['XBd','750 900']].map(fontFace).join('\n')+'\n'+read('polish.css');
 const groups={
   insights:[['products','สินค้า'],['channels','ช่องทาง'],['orders','คำสั่งซื้อ']],
   growth:[['campaigns','ปฏิทินแคมเปญ'],['marketing','วิเคราะห์แพลตฟอร์ม']],
@@ -12,7 +15,7 @@ const link=([key,text,group],active)=>`<a href="${routes[key]}"${group?` data-se
   group?group===section(active)?' aria-current="location"':'':routes[key]===active?' aria-current="page"':''}>${text}</a>`;
 const items=(rows,active)=>rows.map(row=>`<li>${link(row,active)}</li>`).join('');
 const navigation=(mobile,active)=>{
-  const rows=mobile?[['overview','ภาพรวม'],['orders','ออเดอร์'],['data','อัปโหลด'],['campaigns','แคมเปญ']]:
+  const rows=mobile?[['overview','ภาพรวม'],['orders','ออเดอร์'],['data','อัปโหลด'],['campaigns','แคมเปญ','growth']]:
     [['overview','ภาพรวม','overview'],['products','เจาะลึก','insights'],['compare','เปรียบเทียบ','compare'],['marketing','การตลาด &amp; แคมเปญ','growth']];
   return `<nav class="${mobile?'bottom-tabs':'top-tabs'} zadi-nav" aria-label="หน้าหลัก"><ul class="tab-list">${items(rows,active)}</ul></nav>`;
 };
@@ -26,5 +29,5 @@ export function sharedPage(html,active){
     .replace(/<main\b[^>]*>/,opening=>opening.replace('>',' data-section-page="'+group+'">')+sub)
     .replace('</head>',`<style>${css}</style></head>`);
 }
-export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown','drilldown','compare-presets'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown','drilldown','compare-presets','report-icons','marketing-chart','report-header'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
 sharedFiles.set('/polish/channel-options.mjs',['text/javascript',read('../review-20261112/test-source/lib/channels.mjs')]);

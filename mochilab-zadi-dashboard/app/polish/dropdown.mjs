@@ -1,3 +1,4 @@
+import {controlIcon} from './report-icons.mjs';
 import {CHANNELS} from './channel-options.mjs';
 
 const channelOptions=['all',...CHANNELS,'EVE AND BOY','Other'];
@@ -56,6 +57,11 @@ function attach(source,session) {
     if(label.contains(field)) label.after(field);
   }
   field.classList.add('dropdown-source');
+  const icon=multi||field.name==='channel'?'filter':field.name==='platform'?'platform':null;
+  if(icon){
+    trigger.classList.add('has-control-icon');
+    trigger.insertAdjacentHTML('afterbegin',controlIcon(icon));
+  }
   const text=make('span','dropdown-value');
   trigger.append(text);
   if(label) label.append(trigger);

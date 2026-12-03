@@ -150,7 +150,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
     const rows=report.daily??report.trend.rows;
     assert.equal(rows.reduce((sum,row)=>sum+row.previousOrders,0),(report.kpis?.previous??report.comparison).orders);
     for(const row of rows) for(const key of ['salesCents','orders']){
-      assert.equal(Object.values(row.byChannel).reduce((sum,channel)=>sum+channel[key],0),row[key]);
+      assert.equal(Object.values(row.byChannel).reduce((sum,channel)=>sum+channel[key],0),row[key]??0);
     }
   }
   if (process.env.ZADI_TEST_SNAPSHOT) {
@@ -186,12 +186,13 @@ function tiktok(range, gmv=80) {
   ]});
 }
 
-function shopee(range) {
+function shopee(range,{daily=[],totals=[5,31,10]}={}) {
   const metric=['ที่มาของการเข้าชม','ยอดขาย (THB)','คำสั่งซื้อทั้งหมด','จำนวนผู้ซื้อ','การเข้าชม Live','จำนวนคลิก','อัตราการคลิก'];
   return workbook({
     'ชำระเงินแล้ว':[
       ['วันที่','ยอดขายทั้งหมด (THB)','คำสั่งซื้อทั้งหมด','# ของผู้ซื้อ','จำนวนผู้เยี่ยมชม','จำนวนคลิก','คำสั่งซื้อที่ยกเลิก','ยอดขายที่ยกเลิก'],
-      [range,80,5,4,31,10,0,0]
+      [range,80,totals[0],4,totals[1],totals[2],0,0],
+      ...(daily.length?[[],['วันที่','คำสั่งซื้อทั้งหมด','จำนวนผู้เยี่ยมชม','จำนวนคลิก'],...daily]:[])
     ],
     'แหล่งที่มา':[
       ['ประเภทคำสั่งซื้อ'],['ชำระเงินแล้ว'],
@@ -505,4 +506,140 @@ test('freshness respects the selected range, recent selling history and its end 
     .run(batch,JSON.stringify({reportFrom:'2026-11-28',reportTo:'2026-12-02'}));
   const eve=overviewContext(store.db,new URL('http://test/api/overview-context?from=2026-11-01&to=2026-11-30&channel=EVE+AND+BOY'));
   assert.deepEqual(eve.freshness,[{channel:'EVE AND BOY',day:'2026-11-30',daysBehind:0}]);
+});
+
+test('monthly marketing series keeps platform metrics, sources, and partial months independent of date filters', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  const fixtures=[
+    ['oct.xlsx',shopee('01/10/2026 – 25/10/2026')],
+    ['nov.xlsx',shopee('01/11/2026 – 30/11/2026')],
+    ['dec-a.xlsx',shopee('01/12/2026 – 15/12/2026')],
+    ['dec-b.xlsx',shopee('16/12/2026 – 31/12/2026')],
+    ['cross-month.xlsx',shopee('25/01/2027 – 03/02/2027')],
+    ['tiktok.xlsx',tiktok('01/11/2026 – 30/11/2026')],
+  ];
+  for(const [filename,book] of fixtures){
+    const imported=await stage(filename,book);
+    assert.equal(imported.status,200);
+    assert.equal((await confirm(imported.data.job.id)).status,200);
+  }
+  const data=async platform=>(await request('/api/marketing?'+new URLSearchParams({
+    platform,from:'2026-11-01',to:'2026-11-30'
+  }))).data;
+  const shop=await data('Shopee');
+  assert.equal(shop.summary.orders,5);
+  assert.deepEqual(shop.monthly.map(({month,partial,orders,visitors,clicks,impressions})=>
+    [month,partial,orders,visitors,clicks,impressions]),[
+    ['2026-10',true,5,31,10,null],
+    ['2026-11',false,5,31,10,null],
+    ['2026-12',false,10,62,20,null],
+  ]);
+  assert.deepEqual(shop.monthly[0].periods,[{from:'2026-10-01',to:'2026-10-25'}]);
+  assert.equal(shop.monthly[2].periods.length,2);
+  const tt=await data('TikTok');
+  assert.deepEqual(tt.monthly,[{month:'2026-11',periods:[{from:'2026-11-01',to:'2026-11-30'}],
+    partial:false,visitors:null,impressions:20,clicks:10,orders:5}]);
+});
+
+test('comparison ranks product units independently of sales, preserving sales driver totals', async ()=>{
+  const {compareProductSales}=await load('phase4/compare.mjs');
+  const row=(sku,salesCents,units)=>({sku,product:sku,salesCents,units});
+  const before=[row('A',500,2),row('B',1000,1),row('D',100,1)];
+  const after=[row('A',900,1),row('B',1000,5),row('C',0,2)];
+  const result=compareProductSales(before,after,350);
+  assert.deepEqual(result.increase.map(({sku,diff})=>[sku,diff]),[['A',400]]);
+  assert.deepEqual(result.decrease.map(({sku,diff})=>[sku,diff]),[['D',-100]]);
+  assert.equal(result.unmatchedCents,50);
+  assert.deepEqual(result.units.increase.map(({sku,diff,appears})=>[sku,diff,appears]),[['B',4,'both'],['C',2,'b']]);
+  assert.deepEqual(result.units.decrease.map(({sku,diff,appears})=>[sku,diff,appears]),[['A',-1,'both'],['D',-1,'a']]);
+});
+
+test('Shopee daily traffic comes from the active original and preserves the source period totals', async t=>{
+  const {request,stage,confirm}=await importApp(t);
+  const importFile=async (name,range,series)=>{
+    const imported=await stage(name,shopee(range,series));
+    assert.equal(imported.status,200);
+    assert.equal((await confirm(imported.data.job.id)).status,200);
+  };
+  await importFile('original.xlsx','01/11/2026 – 03/11/2026',{
+    daily:[['01-11-2026','2','21','4'],['03-11-2026','3','22','6']]
+  });
+  await importFile('older-summary.xlsx','04/11/2026 – 05/11/2026');
+  const get=async (from,to)=>(await request('/api/marketing?'+new URLSearchParams({platform:'Shopee',from,to}))).data;
+  const whole=await get('2026-11-01','2026-11-03');
+  const {orders,visitors,clicks}=whole.summary;
+  assert.deepEqual({orders,visitors,clicks},{orders:5,visitors:31,clicks:10});
+  const daily=whole.daily.series;
+  assert.deepEqual(daily,[
+    {date:'2026-11-01',orders:2,visitors:21,clicks:4},
+    {date:'2026-11-02',orders:0,visitors:0,clicks:0},
+    {date:'2026-11-03',orders:3,visitors:22,clicks:6},
+  ]);
+  const totals=Object.fromEntries(['orders','visitors','clicks'].map(key=>[key,daily.reduce((sum,row)=>sum+(row[key]??0),0)]));
+  assert.deepEqual(totals,{orders:5,visitors:43,clicks:10});
+  assert.equal(totals.visitors-visitors,12);
+  const subset=await get('2026-11-02','2026-11-05');
+  assert.equal(subset.daily.series.length,4);
+  assert.deepEqual(subset.daily.series[1],daily[2]);
+  assert.deepEqual(subset.daily.unavailable,[{from:'2026-11-04',to:'2026-11-05'}]);
+  await importFile('replacement.xlsx','01/11/2026 – 03/11/2026',{
+    totals:[9,31,19],daily:[['02-11-2026','9','31','19']]
+  });
+  const replacement=await get('2026-11-01','2026-11-03');
+  assert.deepEqual(replacement.daily.series.map(row=>row.orders),[0,9,0]);
+  assert.equal(replacement.summary.orders,9);
+});
+
+test('Shopee daily parser selects the matching status sheet and rejects duplicate dates', async ()=>{
+  const {parseShopeeDaily}=await load('review-20261112/test-source/lib/insights-engine.mjs');
+  const header=['วันที่','คำสั่งซื้อทั้งหมด','จำนวนผู้เยี่ยมชม','จำนวนคลิก'];
+  const scope={from:'2026-11-01',to:'2026-11-03',basis:'ทั้งหมด'};
+  const book=workbook({'ทั้งหมด':[header,['01/11/2026',0,8,2],['2026-11-03',3,22,6]],
+    'ชำระเงินแล้ว':[header,['01/11/2026',9,99,99]]});
+  assert.deepEqual(parseShopeeDaily(book,scope),[
+    {date:'2026-11-01',orders:0,visitors:8,clicks:2},
+    {date:'2026-11-03',orders:3,visitors:22,clicks:6}
+  ]);
+  const duplicate=workbook({'ทั้งหมด':[header,['01/11/2026',0,8,2],['2026-11-01',3,22,6]]});
+  assert.throws(()=>parseShopeeDaily(duplicate,scope),/วันที่ซ้ำ/);
+});
+
+test('daily sales charts distinguish covered zero days, separate uploads, and unknown days', async t=>{
+  const {Store}=await load('phase1/store.mjs');
+  const {overview}=await load('phase1/report.mjs');
+  const {compareSales}=await load('phase4/compare.mjs');
+  const {productsReport,channelsReport}=await load('phase4/sales.mjs');
+  const {productDetail}=await load('phase4/drilldown.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'zadi-coverage-'));
+  const {db}=new Store(join(dir,'coverage.sqlite'));
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+  db.exec(`INSERT INTO import_batches VALUES (1,'hash1','shopee','first.xlsx'),(2,'hash2','shopee','second.xlsx');
+    INSERT INTO source_orders VALUES (1,'shopee','Shopee','synthetic-a','2026-11-01',1,'{}'),
+      (2,'shopee','Shopee','synthetic-b','2026-11-03',1,'{}'),(3,'shopee','Shopee','synthetic-c','2026-11-05',2,'{}');
+    INSERT INTO sales_day_channel VALUES
+      ('2026-11-01','Shopee',1000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+      ('2026-11-03','Shopee',2000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+      ('2026-11-05','Shopee',1000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}');
+    INSERT INTO sales_day_channel_sku VALUES ('2026-11-01','Shopee','DEMO','สินค้า Y',1000,1,1)`);
+  const period={from:'2026-11-01',to:'2026-11-06',channel:'Shopee'};
+  const sales=[1000,0,2000,null,1000,null],orders=[1,0,1,null,1,null];
+  function expectSeries(rows){
+    assert.deepEqual(rows.map(row=>row.salesCents),sales);
+    assert.deepEqual(rows.map(row=>row.orders),orders);
+  }
+  const url=new URL('http://local/?'+new URLSearchParams(period));
+  const compared=compareSales(db,url);
+  const overviewReport=overview(db,period.from,period.to,period.channel);
+  expectSeries(compared.days.map(row=>row.b));
+  expectSeries(overviewReport.daily);
+  expectSeries(productsReport(db,period).trend.rows);
+  expectSeries(channelsReport(db,period).trend.rows);
+  assert.equal(compared.b.coveredDays,4);
+  assert.equal(compared.b.observedDays,3);
+  assert.equal(compared.metrics.salesCents.b,4000);
+  assert.deepEqual(overviewReport.daily[1].byChannel,{Shopee:{salesCents:0,orders:0}});
+  url.searchParams.set('sku','DEMO');
+  assert.deepEqual(productDetail(db,url).daily.map(row=>row.salesCents),[1000,0,0,null,0,null]);
+  url.searchParams.set('channel','TikTok');
+  assert.ok(productDetail(db,url).daily.every(row=>row.salesCents===null&&row.orders===null));
 });

@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.7"
+version: "0.3.8"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,11 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  โทนสีใหม่ขาว-ดำเน้นส้ม แถวตัวเลขหลักอยู่ในการ์ดเดียวพร้อมลูกศรขึ้นลง
-  กราฟช่วงก่อนเป็นเส้นเทาอ่อน กล่องตัวเลขบนกราฟบอกเปอร์เซ็นต์เทียบช่วงก่อน
-  สินค้าขายดีแบบแท่งเทียบช่วงก่อน ปุ่มดูเพิ่มบนการ์ด และป้ายสถานะออเดอร์แบบมีจุดสี
+  ใช้ฟอนต์ LINE Seed Sans TH ทั้งแดชบอร์ด ตัวอักษรใหญ่ขึ้นอ่านง่ายขึ้น
+  เพิ่มกราฟรายวัน Shopee จากไฟล์เดิมตามช่วงที่เลือก และกราฟรายเดือน TikTok
+  เพิ่มกราฟวงแหวนยอดขายตามหมวดหมู่และไอคอน Lucide ในปุ่มควบคุม
+  จัดหน้าเปรียบเทียบให้อ่านง่ายขึ้นและสลับตัวขับเคลื่อนระหว่างยอดขายกับจำนวนชิ้นได้
+  แสดงชิ้นต่อออเดอร์เทียบช่วงก่อนและชื่อสินค้าขายดีได้สองบรรทัด
+  กราฟรายวันแสดงศูนย์ในวันที่ไฟล์ครอบคลุมแต่ไม่มียอด และเว้นช่องว่างเมื่อไม่มีข้อมูล
+  จัดหัวรายงานบนเดสก์ท็อปให้ชื่อหน้าอยู่ซ้ายและตัวกรองอยู่ขวา
+  วันที่ใต้กราฟบนมือถือไม่ซ้อนกัน

@@ -89,7 +89,9 @@ export function analyticsRoute(db,marketing,store) {
           catch(error) { if(!(error instanceof MarketingError)) throw error; }
           const comparable=old&&(!calendarComparison||monthEnd)&&current.coverage.missingDays===0&&old.coverage.missingDays===0&&
             current.ordersBasis===old.ordersBasis&&current.gmvBasis===old.gmvBasis;
-          return {...current,previous,calendarComparison,comparison:comparable?old.summary:null,
+          return {...current,monthly:marketing.monthly(current.period.platform),
+            ...(current.period.platform==='Shopee'?{daily:marketing.shopeeDaily(current.period)}:{}),
+            previous,calendarComparison,comparison:comparable?old.summary:null,
             previousSummary:old?.summary??null,previousCoveredDays:old?.coverage.coveredDays??null,
             previousRequestedDays:old?.coverage.requestedDays??null};
         });

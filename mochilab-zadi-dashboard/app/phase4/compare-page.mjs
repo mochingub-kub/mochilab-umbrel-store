@@ -1,3 +1,4 @@
+import {channelLabel} from '/polish/dropdown.mjs';
 import {monthPair,yearPair} from '/polish/compare-presets.mjs';
 import {ordersLink} from '/polish/drilldown.mjs';
 import {request} from '/polish/api-client.mjs';
@@ -5,7 +6,7 @@ import {presetRange} from '/polish/controls.mjs';
 import {installRange} from '/polish/range-picker.mjs';
 import {drawTrend} from '/polish/trends.mjs';
 import {money} from '/polish/money.mjs';
-import {thaiDate} from '/polish/dates.mjs';
+import {reportIcon} from '/polish/report-icons.mjs';
 import {esc} from '/phase3/data-view.mjs';
 
 const numeral=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
@@ -18,27 +19,44 @@ const definitions=[
   ['salesPerDay','ยอดขายเฉลี่ยต่อวัน',money],['ordersPerDay','ออเดอร์เฉลี่ยต่อวัน',formatNumber]
 ];
 const presets=[['7','7 วัน'],['30','30 วัน'],['month','เดือนนี้'],['previous','เดือนก่อน']];
-const dates=period=>thaiDate(period.from)+' – '+thaiDate(period.to);
-const coverage=(label,window)=>`<div><strong>${label}</strong><span>${esc(dates(window.period))} · พบข้อมูล ${window.observedDays}/${window.days} วัน</span></div>`;
+const shortDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
+const datedRange=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const date=iso=>new Date(iso+'T00:00:00Z');
+const dates=(period,format)=>format.formatRange(date(period.from),date(period.to));
+const icons={salesCents:'sales',orders:'orders',aovCents:'average',unitsPerOrder:'rate'};
+const coverage=(label,window)=>`ช่วง ${label} พบข้อมูล ${window.coveredDays}/${window.days} วัน`;
 
-function driverTable(title,rows) {
+function driverTable(title,rows,format) {
   return `<section class="panel detail-panel"><h2>${title}</h2>
     ${rows.length?`<div class="table-wrap"><table aria-label="${title}"><thead><tr><th scope="col">สินค้า / SKU</th>
     <th scope="col">A</th><th scope="col">B</th><th scope="col">ผลต่าง</th></tr></thead><tbody>
     ${rows.map(row=>`<tr><td>${esc(row.name)} <small class="channel-source-note">${esc(row.sku)}
     ${row.appears==='both'?'':' · พบเฉพาะช่วง '+row.appears.toUpperCase()}</small></td>
-    <td>${money(row.a)}</td><td>${money(row.b)}</td><td>${signed(row.diff,money)}</td></tr>`).join('')}
+    <td>${format(row.a)}</td><td>${format(row.b)}</td><td>${signed(row.diff,format)}</td></tr>`).join('')}
     </tbody></table></div>`:'<p class="trend-note">ไม่มีสินค้าที่เข้าเงื่อนไข</p>'}</section>`;
 }
 
-function render(root,data){
+function renderDrivers(root,drivers,unitMode){
+  const format=unitMode?formatNumber:money;
+  const {increase,decrease}=unitMode?drivers.units:drivers;
+  root.innerHTML=`<div class="compare-drivers">
+    ${driverTable(unitMode?'จำนวนชิ้นเพิ่ม':'ยอดขายเพิ่ม',increase,format)}
+    ${driverTable(unitMode?'จำนวนชิ้นลด':'ยอดขายลด',decrease,format)}</div>
+    ${!unitMode&&drivers.unmatchedCents?`<p class="shared-scope">ส่วนต่างที่อธิบายด้วย SKU ไม่ได้ ${signed(drivers.unmatchedCents,money)}</p>`:''}`;
+}
+
+function render(main,root,data,unitMode){
   const {a,b,metrics,drivers,equivalentCoverage,calendarMonths,calendarComparison,overlap}=data;
   const rows=definitions.filter(([key])=>Object.hasOwn(metrics,key)).map(([key,label,format])=>{
     const point=metrics[key];
-    return {label,before:format(point.a),after:format(point.b),diff:signed(point.diff,format),
+    return {key,label,ratio:point.growth,before:format(point.a),after:format(point.b),diff:signed(point.diff,format),
       growth:signed(point.growth,v=>percent.format(v))};
   });
+  const sameYear=new Set([a.period.from,a.period.to,b.period.from,b.period.to].map(day=>day.slice(0,4))).size===1;
+  const dateFormat=sameYear?shortDate:datedRange;
+  main.querySelector('[data-compare-caption]').textContent=`เทียบ ${dates(b.period,dateFormat)} กับ ${dates(a.period,dateFormat)} · ${b.period.channel==='all'?'ทุกช่องทาง':channelLabel(b.period.channel)}`;
   const notes=[
+    coverage('ฐาน A',a),coverage('ที่เทียบ B',b),
     overlap?'สองช่วงมีวันซ้อนกัน':'',
     !equivalentCoverage?(calendarComparison?'% เทียบยอดตามข้อมูลที่พบ · ช่องทางหรือวันที่มีข้อมูลอาจต่างกัน':
       'แสดงยอดตามข้อมูลที่พบ งด % เมื่อยืนยันขอบเขตข้อมูลไม่ได้'):'',
@@ -46,21 +64,28 @@ function render(root,data){
     a.days!==b.days&&!calendarComparison?'สองช่วงยาวไม่เท่ากัน งด % ของยอดรวม':'',
     a.estimate||b.estimate?'EVE AND BOY เป็นประมาณการ ค่าเฉลี่ยต่อออเดอร์ใช้เฉพาะออเดอร์จริง':''
   ].filter(Boolean);
-  root.innerHTML=`<div class="compare-coverage">${coverage('ช่วงฐาน A',a)}${coverage('ช่วงที่เทียบ B',b)}</div>
-    ${notes.length?`<p class="shared-scope">${notes.join(' · ')}</p>`:''}
-    <div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi"><h2>${row.label}</h2>
-      <strong class="number">${row.after}</strong><p class="meta">ผลต่าง ${row.diff} ${row.growth==='—'?'':' · '+row.growth}</p></article>`).join('')}</div>
-    <section class="panel detail-panel" data-trend-chart><h2>เทียบตามลำดับวัน</h2><div class="trend-body"></div></section>
-    <section class="panel detail-panel"><h2>รายละเอียดตัวชี้วัด</h2>
+  const info=main.querySelector('[data-compare-info]');
+  info.querySelector('span').textContent=notes.join(' · ');
+  info.hidden=false;
+  root.innerHTML=`<div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi">
+      <h2>${reportIcon(icons[row.key])}${row.label}</h2><strong class="number">${row.after}</strong>
+      <p class="compare-baseline meta">${row.ratio===null?'':`<span class="compare-pill ${row.ratio>0?'up':row.ratio<0?'down':''}">
+        ${reportIcon(row.ratio>0?'up':row.ratio<0?'down':'')}${row.growth}</span>`}
+        <span>เทียบ ${row.before}</span></p></article>`).join('')}</div>
+    <section class="panel detail-panel" data-trend-chart><h2>${reportIcon('trend')}เทียบตามลำดับวัน</h2><div class="trend-body"></div></section>
+    <section class="panel detail-panel"><h2>${reportIcon('table')}รายละเอียดตัวชี้วัด</h2>
       <div class="table-wrap"><table aria-label="รายละเอียดตัวชี้วัด"><thead><tr>
       ${['ตัวชี้วัด','ช่วงฐาน A','ช่วงที่เทียบ B','ผลต่าง','เปลี่ยนแปลง'].map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(row=>`<tr><th scope="row">${row.label}</th><td>${row.before}</td><td>${row.after}</td><td>${row.diff}</td><td>${row.growth}</td></tr>`).join('')}</tbody>
       </table></div></section>
-    ${drivers?`<h2 class="driver-title">สินค้าที่ทำให้ยอดเปลี่ยน</h2><div class="compare-drivers">
-      ${driverTable('ยอดเพิ่ม',drivers.increase)}${driverTable('ยอดลด',drivers.decrease)}</div>
-      ${drivers.unmatchedCents?`<p class="shared-scope">ส่วนต่างที่อธิบายด้วย SKU ไม่ได้ ${signed(drivers.unmatchedCents,money)}</p>`:''}`:''}`;
+    ${drivers?`<div class="driver-title"><h2>${reportIcon('rate')}สินค้าที่ทำให้ยอดเปลี่ยน</h2>
+      <div class="detail-tabs" role="group" aria-label="หน่วยจัดอันดับสินค้า">
+        <button type="button" data-driver="sales" aria-pressed="${!unitMode}">ยอดขาย</button>
+        <button type="button" data-driver="units" aria-pressed="${unitMode}">จำนวนชิ้น</button>
+      </div></div><div data-driver-tables></div>`:''}`;
+  if(drivers) renderDrivers(root.querySelector('[data-driver-tables]'),drivers,unitMode);
   const trend=root.querySelector('[data-trend-chart]');
-  if(!a.observedDays&&!b.observedDays){
+  if(!a.coveredDays&&!b.coveredDays){
     trend.querySelector('.trend-body').textContent='ยังไม่มีข้อมูลทั้งสองช่วง ลองเปลี่ยนตัวกรอง';
     return;
   }
@@ -81,7 +106,16 @@ export function mount(main,signal){
   channel.value=new URLSearchParams(location.search).get('channel')??'all';
   const forms=Object.fromEntries([...main.querySelectorAll('[data-compare-period]')].map(form=>[form.dataset.comparePeriod,form]));
   const pickers={};
-  let sequence=0;
+  let sequence=0,unitMode=false,drivers=null;
+  root.addEventListener('click',event=>{
+    const button=event.target.closest('[data-driver]');
+    if(!button||!drivers) return;
+    unitMode=button.dataset.driver==='units';
+    for(const option of root.querySelectorAll('[data-driver]')){
+      option.setAttribute('aria-pressed',String(option===button));
+    }
+    renderDrivers(root.querySelector('[data-driver-tables]'),drivers,unitMode);
+  },{signal});
   const get=()=>Object.fromEntries(Object.entries(forms).flatMap(([key,form])=>[
     [key+'From',form.elements.from.value],[key+'To',form.elements.to.value]
   ]));
@@ -102,12 +136,15 @@ export function mount(main,signal){
       if(signal.aborted||id!==sequence) return;
       for(const key of ['a','b']) set(key,data[key].period);
       channel.value=data.a.period.channel;
-      render(root,data);
+      drivers=data.drivers;
+      render(main,root,data,unitMode);
       history.replaceState(history.state,'',location.pathname+'?'+new URLSearchParams({...get(),channel:channel.value}));
       status.textContent='';
     }catch(error){
       if(!signal.aborted&&id===sequence){
         root.replaceChildren();
+        main.querySelector('[data-compare-caption]').textContent='';
+        main.querySelector('[data-compare-info]').hidden=true;
         status.textContent=error.message||'โหลดช่วงเปรียบเทียบไม่สำเร็จ';
       }
     }
@@ -123,13 +160,23 @@ export function mount(main,signal){
     apply();
   });
   channel.addEventListener('zadi:dropdown-close',apply);
+  const presetMenu=main.querySelector('.compare-presets-menu');
+  document.addEventListener('pointerdown',event=>{
+    if(!presetMenu.contains(event.target)) presetMenu.open=false;
+  },{signal});
+  presetMenu.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!presetMenu.open) return;
+    presetMenu.open=false;
+    presetMenu.querySelector('summary').focus();
+  },{signal});
   for(const button of main.querySelectorAll('[data-pair]')) button.addEventListener('click',()=>{
+    presetMenu.open=false;
+    presetMenu.querySelector('summary').focus();
     const {bFrom,bTo}=get();
     const today=presetRange('month').to;
     const pair=button.dataset.pair==='month'?monthPair(today):yearPair(bFrom&&bTo?{from:bFrom,to:bTo}:presetRange('month'));
     set('a',pair.a);
     set('b',pair.b);
-    main.querySelector('[data-pair-note]').textContent=button.dataset.pair==='month'?'เทียบถึงวันเดียวกันของเดือน':'เทียบกับช่วง B ย้อนหนึ่งปี';
     apply();
   });
   const desktop=matchMedia('(min-width:760px)');

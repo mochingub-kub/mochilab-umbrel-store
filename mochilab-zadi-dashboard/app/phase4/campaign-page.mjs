@@ -124,6 +124,7 @@ export function mount(main,signal) {
       month=data.month;
       channel.value=data.channel;
       heading.textContent=monthTitle.format(date(month+'-01'));
+      main.dispatchEvent(new CustomEvent('zadi:period',{detail:{month,channel:data.channel}}));
       calendar.innerHTML=monthGrid(data);
       list.innerHTML=listView(data.items,data.today);
       const target=data.items.find(item=>item.id===requested);

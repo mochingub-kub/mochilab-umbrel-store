@@ -1,3 +1,5 @@
+import {controlIcon} from './report-icons.mjs';
+
 const oneDay=86400000;
 const yearMonth=new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{month:'long',year:'numeric',timeZone:'UTC'});
 const fullDate=new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{dateStyle:'long',timeZone:'UTC'});
@@ -29,7 +31,10 @@ export function installRange(form,{presets,presetRange,today,signal,order,id='re
   label:fieldLabel='ช่วงวันที่',maximum=form.closest('main').id==='overview'?31:366,onApply}){
   const from=form.elements.from,to=form.elements.to;
   for(const field of [from,to]) field.closest('label')?.setAttribute('hidden','');
-  const trigger=button('ช่วงวันที่','range-trigger');
+  const trigger=button('', 'range-trigger');
+  const triggerLabel=word('span','range-trigger-label','ช่วงวันที่');
+  trigger.insertAdjacentHTML('afterbegin',controlIcon('calendar'));
+  trigger.append(triggerLabel);
   trigger.setAttribute('aria-expanded','false');
   trigger.setAttribute('aria-controls',id);
   const panel=word('section','range-panel');
@@ -76,7 +81,7 @@ export function installRange(form,{presets,presetRange,today,signal,order,id='re
   function sync(period){
     const current=label(period.from),last=label(period.to);
     const range=current&&last?(current===last?current:current+' – '+last):'';
-    trigger.textContent=range||'ช่วงวันที่';
+    triggerLabel.textContent=range||'ช่วงวันที่';
     trigger.setAttribute('aria-label',range?'เลือก'+fieldLabel+' '+range:'เลือก'+fieldLabel);
     for(const choice of choices.children){
       const candidate=presetRange(choice.dataset.preset);

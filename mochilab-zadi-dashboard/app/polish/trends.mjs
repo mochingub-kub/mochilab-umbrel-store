@@ -88,7 +88,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   const total={label:relativeDays?'ช่วง B':'รวม',ink:'var(--brand)',read:(row,key)=>row[key]};
   const prior={label:relativeDays?'ช่วง A':'ช่วงก่อน',ink:'var(--previous-line,#c4c4c8)',read:(row,key)=>row[key==='orders'?'previousOrders':'previousSalesCents'],prior:true};
   const channels=names.map(name=>({name,label:channelName(name)+(name===estimate?' (ประมาณการ)':''),
-    ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??0}));
+    ink:color(name),read:(row,key)=>row.byChannel?.[name]?.[key]??(monthly?0:null)}));
   const series=[total,...channels,...(compare?[prior]:[])];
   const hidden=new Set();
   let key=root.dataset.metric==='orders'?'orders':'salesCents',selected=0;
@@ -185,7 +185,7 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     }
     const step=Math.max(1,Math.ceil((rows.length-1)/4));
     dates.replaceChildren(...rows.flatMap((row,i)=>{
-      if(i!==0&&i!==rows.length-1&&(i%step!==0||rows.length-1-i<step/2)) return [];
+      if(i!==0&&i!==rows.length-1&&(i%step!==0||rows.length-1-i<step*0.75)) return [];
       const label=element('span','',relativeDays?'วันที่ '+row.dayIndex:dateLabel(row.date,monthly));
       label.style.left=x(i)/10+'%';
       if(i===0||i===rows.length-1) label.dataset.edge=i===0?'first':'last';
@@ -281,7 +281,8 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
   metric(key);
 }
 
-export function drawContribution(root,rows,channelHref){
+export function drawContribution(root,rows,channelHref,{showUnits=false,label=channelName,
+  groupColor=row=>color(row.channel),group='ช่องทาง'}={}){
   if(!root) return;
   const active=rows.filter(row=>row.salesCents!==0).toSorted((a,b)=>b.salesCents-a.salesCents);
   if(!active.length){
@@ -297,16 +298,17 @@ export function drawContribution(root,rows,channelHref){
   const stops=[],segments=[];
   for(const row of active){
     const share=total?row.salesCents/total:null;
-    const name=element(channelHref?'a':'span','contribution-name',channelName(row.channel));
+    const name=element(channelHref?'a':'span','contribution-name',label(row.channel));
     if(channelHref){name.href=channelHref(row.channel);name.classList.add('drill-link');}
     if(row.channel===estimate) name.append(element('small','channel-source-note','ประมาณการ'));
     const entry=element('li','');
-    entry.append(swatch(color(row.channel)),name,element('strong','',money(row.salesCents)),
+    entry.append(swatch(groupColor(row)),name,element('strong','',money(row.salesCents)),
       element('span','contribution-percent',share===null?'—':percentage.format(share)));
+    if(showUnits) entry.append(element('small','contribution-units',integer.format(row.units)+' ชิ้น'));
     list.append(entry);
     if(!signed){
       const end=start+share*100;
-      stops.push(`${color(row.channel)} ${start}% ${end}%`);
+      stops.push(`${groupColor(row)} ${start}% ${end}%`);
       segments.push({end,channel:row.channel});
       if(share>=0.04){
         const angle=(start+end)/100*Math.PI;
@@ -319,7 +321,7 @@ export function drawContribution(root,rows,channelHref){
     }
   }
   if(signed){
-    root.replaceChildren(list,element('p','trend-note','แสดงสัดส่วนยอดสุทธิเป็นตัวเลขเมื่อมีช่องทางติดลบ'));
+    root.replaceChildren(list,element('p','trend-note',`แสดงสัดส่วนยอดสุทธิเป็นตัวเลขเมื่อมี${group}ติดลบ`));
   }else{
     wheel.style.background='conic-gradient('+stops.join(',')+')';
     if(channelHref){
