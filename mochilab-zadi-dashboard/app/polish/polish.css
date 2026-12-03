@@ -733,12 +733,12 @@ main :is(.shared-filter-form label,.shared-filter-form .range-field,.compare-fil
 @media(min-width:760px){
   .site-head .top-tabs a[aria-current]{background:#18181b;color:#fff;border-color:#18181b;box-shadow:none}
   #overview .kpis{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(4,minmax(0,1fr));gap:0;
-    background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:6px 0}
+    background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);padding:6px 0}
   #overview .kpis>.metric,#overview .kpis>.metric-sales,#overview .kpis .metric:nth-child(n+4){grid-column:auto;grid-row:auto;
     background:transparent;border:0;border-radius:0;box-shadow:none;min-height:0;padding:14px 20px}
   #overview .kpis>.metric+.metric{border-inline-start:1px solid var(--line)}
   #overview .metric-foot{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}
-  .detail-metrics{gap:0;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:6px 0}
+  .detail-metrics{gap:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);padding:6px 0}
   .detail-metrics>.detail-kpi{background:transparent;border:0;border-radius:0;box-shadow:none;padding:14px 20px}
   .detail-metrics>.detail-kpi+.detail-kpi{border-inline-start:1px solid var(--line)}
 }
