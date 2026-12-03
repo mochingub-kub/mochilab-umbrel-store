@@ -671,3 +671,14 @@ test('overview uses the full previous calendar month for a full month selection'
   assert.equal(march.kpis.previous.salesCents,80000);
   assert.deepEqual(march.daily.slice(28).map(row=>row.previousSalesCents),[null,null,null]);
 });
+
+test('trend axes use even steps and include the highest and lowest values', async ()=>{
+  const {trendAxis}=await load('polish/trend-scale.mjs');
+  assert.deepEqual(trendAxis([0,2850000,6650000],{currency:true}),{
+    floor:0,ceiling:8000000,ticks:[0,2000000,4000000,6000000,8000000]
+  });
+  const orders=trendAxis([-2,0,9]);
+  assert.equal(orders.floor,-5);
+  assert.equal(orders.ceiling,10);
+  assert.deepEqual(orders.ticks,[-5,0,5,10]);
+});

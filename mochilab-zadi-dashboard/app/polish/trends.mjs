@@ -1,4 +1,4 @@
-import {trendAxis,trendScale} from './trend-scale.mjs';
+import {trendAxis} from './trend-scale.mjs';
 import {money} from './money.mjs';
 
 const channelColors={Shopee:'#f97316',TikTok:'#0d9488',Facebook:'#2563eb','EVE AND BOY':'#db2777',Lazada:'#7c3aed',Thaimart:'#ca8a04',Other:'#71717a'};
@@ -124,12 +124,10 @@ export function drawTrend(root,rows,{compare=false,monthly=false,channel='all',r
     visible=series.filter(line=>!hidden.has(line)&&(key!=='orders'||line.name!==estimate));
     if(!visible.length){hidden.delete(total);visible=[total];legendButtons();}
     const values=visible.flatMap(line=>rows.map(row=>line.read(row,key))).filter(Number.isFinite);
-    const scale=trendScale(rows.map(row=>row[key]??0),{clipSpikes:key==='salesCents'&&!monthly});
-    const capped=key==='salesCents'&&rows.some(row=>row[key]>scale.ceiling);
-    const domain=trendAxis(values,{cap:capped?scale.ceiling:Infinity,currency:key==='salesCents'});
+    const domain=trendAxis(values,{currency:key==='salesCents'});
     ({ceiling,floor}=domain);
     x=i=>rows.length<2?500:i/(rows.length-1)*1000;
-    y=value=>200*(ceiling-Math.min(value,ceiling))/(ceiling-floor);
+    y=value=>200*(ceiling-value)/(ceiling-floor);
     const ticks=domain.ticks;
     chart.replaceChildren();
     axis.replaceChildren();
