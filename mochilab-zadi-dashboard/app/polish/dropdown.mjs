@@ -2,7 +2,7 @@ import {controlIcon} from './report-icons.mjs';
 import {CHANNELS} from './channel-options.mjs';
 
 const channelOptions=['all',...CHANNELS,'EVE AND BOY','Other'];
-const channelName=value=>({all:'ทั้งหมด',TikTok:'TikTok Shop'})[value]??value;
+const channelName=value=>({all:'ทุกช่องทาง',TikTok:'TikTok Shop'})[value]??value;
 const controls=new WeakMap();
 let serial=0;
 
@@ -57,7 +57,7 @@ function attach(source,session) {
     if(label.contains(field)) label.after(field);
   }
   field.classList.add('dropdown-source');
-  const icon=multi||field.name==='channel'?'filter':field.name==='platform'?'platform':null;
+  const icon=multi||field.name==='channel'?'filter':field.name==='platform'?'platform':field.name==='compare'?'swap':null;
   if(icon){
     trigger.classList.add('has-control-icon');
     trigger.insertAdjacentHTML('afterbegin',controlIcon(icon));

@@ -3,6 +3,7 @@ import {allRows,firstRow,readSync} from './read-query.mjs';
 import { EVE_CHANNEL,EVE_NOTE } from './eve.mjs';
 import {channelWhere,includesChannel} from './channel-scope.mjs';
 import { catalogReads } from './catalog-view.mjs';
+import {fullCalendarMonth} from '../polish/dates.mjs';
 const basketLabels = ['ต่ำกว่า ฿350','฿350–699','฿700–999','฿1,000 ขึ้นไป'];
 export const trendBreakdown=(rows,covered)=>Object.fromEntries([
   ...[...(covered??[])].map(channel=>[channel,{salesCents:0,orders:channel===EVE_CHANNEL?null:0}]),
@@ -136,9 +137,11 @@ export function overview(db,from,to,channel,comparison='previous', observe=()=>{
 
 export function* overviewReads(from,to,channel,comparison='previous',observe=()=>{}) {
   const days = lengthOf(from,to);
-  const last = previousDay(from,-1), first = previousDay(from,-days);
+  const last=previousDay(from,-1), sameDaysStart=previousDay(from,-days);
+  const calendarMonth=fullCalendarMonth({from,to});
+  const first=calendarMonth?last.slice(0,7)+'-01':sameDaysStart;
   // One statement per table covers both periods; each uses its day-leading primary key.
-  const scanStart = comparison==='previous'?first:from;
+  const scanStart=comparison==='previous'?(first<sameDaysStart?first:sameDaysStart):from;
   const dayRows = yield daily(scanStart,to,channel);
   const skuRows = yield products(scanStart,to,channel);
   const rules = yield firstRow('SELECT revision,payload FROM rules JOIN rules_history USING(revision)');
@@ -146,15 +149,17 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
   const catalog=catalogRules.skuCatalogSource?(yield* catalogReads(catalogRules)):null;
   observe({days:dayRows.length,products:skuRows.length,rules:1});
   const current = dayRows.filter(row=>row.day>=from);
-  const prior = comparison==='previous'?dayRows.filter(row=>row.day<from):[];
+  const prior = comparison==='previous'?dayRows.filter(row=>row.day>=first&&row.day<from):[];
   const currentProducts = productSummary(skuRows.filter(row=>row.day>=from));
-  const priorProducts = new Map(productSummary(comparison==='previous'?skuRows.filter(row=>row.day<from):[])
+  const priorProducts = new Map(productSummary(comparison==='previous'?skuRows.filter(row=>row.day>=first&&row.day<from):[])
     .map(item=>[item.sku,item.salesCents]));
   const totals = counts(current), previous = counts(prior);
   const currentDays = by(current,'day'), previousDays = by(prior,'day');
   const covered=yield* salesCoverageReads(scanStart,to,channel,dayRows);
   const channels = channelSummary(current,totals.salesCents);
-  const priorChannels = new Map(channelSummary(prior,previous.salesCents).map(item=>[item.channel,item.salesCents]));
+  // Keep the attention rule on its original same-length window.
+  const attentionRows=comparison==='previous'?dayRows.filter(row=>row.day>=sameDaysStart&&row.day<from):[];
+  const priorChannels=new Map(channelSummary(attentionRows,sum(attentionRows,'sales')).map(item=>[item.channel,item.salesCents]));
   const salesByChannel = new Map(channels.map(item=>[item.channel,item.salesCents]));
   const channelDrops = [...priorChannels].flatMap(([name,before])=>{
     const now = salesByChannel.get(name) ?? 0;
@@ -162,16 +167,16 @@ export function* overviewReads(from,to,channel,comparison='previous',observe=()=
     return change < -0.20?[{channel:name,change}]:[];
   }).sort((a,b)=>a.change-b.change);
   const period={from,to,channel};
-  const previousPeriod=comparison==='previous'?{from:first,to:last}:null;
+  const previousPeriod=comparison==='previous'?{from:first,to:last,calendarMonth}:null;
   return {period,previousPeriod,hasSalesRows:current.length>0,hasPreviousSalesRows:prior.length>0,
-    comparable:previousPeriod?(yield* comparableReads(period,previousPeriod,dayRows)):null,
+    comparable:previousPeriod?(yield* comparableReads(period,previousPeriod,dayRows.filter(row=>row.day>=first))):null,
     unitsPerOrder:totals.orders?ratio(sum(current.filter(row=>row.channel!==EVE_CHANNEL),'units'),totals.orders):null,
     previousUnitsPerOrder:previous.orders?ratio(sum(prior.filter(row=>row.channel!==EVE_CHANNEL),'units'),previous.orders):null,
     rulesRevision:rules.revision,kpis:{current:totals,previous:comparison==='previous'?previous:null},target:null,
     daily:Array.from({length:days},(_,i)=>{
       const date = previousDay(from,i), priorDate = previousDay(first,i);
       const today=currentDays.get(date)??[], before=previousDays.get(priorDate)??[];
-      const compared=dailySales(before,previousPeriod?covered.get(priorDate):null);
+      const compared=dailySales(before,previousPeriod&&priorDate<=last?covered.get(priorDate):null);
       return {date,...dailySales(today,covered.get(date)),byChannel:trendBreakdown(today,covered.get(date)),
         previousSalesCents:compared.salesCents,previousOrders:compared.orders};
     }),attention:{pendingReturns:sum(current,'returns'),unknownSkuIssues:sum(current,'unknown_sku'),

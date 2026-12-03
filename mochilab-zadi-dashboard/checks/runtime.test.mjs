@@ -643,3 +643,31 @@ test('daily sales charts distinguish covered zero days, separate uploads, and un
   url.searchParams.set('channel','TikTok');
   assert.ok(productDetail(db,url).daily.every(row=>row.salesCents===null&&row.orders===null));
 });
+
+test('overview uses the full previous calendar month for a full month selection', async t=>{
+  const {Store}=await load('phase1/store.mjs');
+  const {overview}=await load('phase1/report.mjs');
+  const {compareSales}=await load('phase4/compare.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'zadi-previous-month-'));
+  const {db}=new Store(join(dir,'calendar.sqlite'));
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+  db.exec(`INSERT INTO sales_day_channel VALUES
+    ('2026-10-01','Shopee',35000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+    ('2026-10-02','Shopee',50000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+    ('2026-10-31','Shopee',10000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+    ('2026-11-01','Shopee',150000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
+    ('2027-02-28','Shopee',80000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}')`);
+  const full=overview(db,'2026-11-01','2026-11-30','all');
+  assert.deepEqual(full.previousPeriod,{from:'2026-10-01',to:'2026-10-31',calendarMonth:true});
+  const comparison=compareSales(db,new URL('http://local/api/compare?aFrom=2026-10-01&aTo=2026-10-31&bFrom=2026-11-01&bTo=2026-11-30'));
+  assert.equal(full.kpis.previous.salesCents,95000);
+  assert.equal(full.kpis.previous.salesCents,comparison.metrics.salesCents.a);
+  assert.equal(full.kpis.current.salesCents,150000);
+  const partial=overview(db,'2026-11-01','2026-11-29','all');
+  assert.deepEqual(partial.previousPeriod,{from:'2026-10-03',to:'2026-10-31',calendarMonth:false});
+  assert.equal(partial.kpis.previous.salesCents,10000);
+  const march=overview(db,'2027-03-01','2027-03-31','all');
+  assert.deepEqual(march.previousPeriod,{from:'2027-02-01',to:'2027-02-28',calendarMonth:true});
+  assert.equal(march.kpis.previous.salesCents,80000);
+  assert.deepEqual(march.daily.slice(28).map(row=>row.previousSalesCents),[null,null,null]);
+});

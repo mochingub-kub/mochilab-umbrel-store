@@ -17,3 +17,13 @@ export function trendScale(values,{clipSpikes=false}={}){
   if(max>ceiling&&step>=2) ticks.splice(1,0,Math.round(step/2));
   return {ceiling,ticks};
 }
+
+export function trendAxis(values,{cap=Infinity,currency=false}={}){
+  const min=Math.min(0,...values), max=Math.min(cap,Math.max(0,...values));
+  const target=(max-min)/4||1;
+  const base=10**Math.floor(Math.log10(target));
+  const step=Math.max(currency?100:1,Math.ceil([1,2,2.5,5,10].map(size=>size*base).find(size=>size>=target)));
+  const floor=Math.floor(min/step)*step;
+  const ceiling=Math.max(step,Math.ceil(max/step)*step);
+  return {floor,ceiling,ticks:Array.from({length:Math.round((ceiling-floor)/step)+1},(_,i)=>floor+i*step)};
+}

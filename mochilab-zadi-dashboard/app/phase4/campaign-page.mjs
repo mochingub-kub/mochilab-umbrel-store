@@ -47,7 +47,7 @@ function monthGrid({month,items,today}) {
 }
 
 function listView(items,today) {
-  if(!items.length) return '<p class="report-empty">ยังไม่มีแคมเปญในเดือนนี้</p>';
+  if(!items.length) return '';
   return `<ul class="campaign-list">${items.map(item=>`<li>
     <div><button type="button" class="campaign-name desktop-feature" data-campaign="${esc(item.id)}">${esc(item.name)}</button>
       <strong class="phone-campaign-name">${esc(item.name)}</strong><small>${esc(channelName(item.channel))} · ${esc(range(item))}</small></div>
@@ -90,6 +90,8 @@ export function mount(main,signal) {
   const status=main.querySelector('[data-campaign-status]');
   const calendar=main.querySelector('[data-calendar]');
   const list=main.querySelector('[data-campaign-list]');
+  const empty=main.querySelector('[data-campaign-empty]');
+  const add=main.querySelector('.campaign-heading [data-new]');
   const detail=main.querySelector('[data-campaign-detail]');
   const heading=main.querySelector('[data-month]');
   const channel=main.querySelector('[data-calendar-channel]');
@@ -127,6 +129,8 @@ export function mount(main,signal) {
       main.dispatchEvent(new CustomEvent('zadi:period',{detail:{month,channel:data.channel}}));
       calendar.innerHTML=monthGrid(data);
       list.innerHTML=listView(data.items,data.today);
+      empty.hidden=Boolean(data.items.length);
+      add.hidden=!empty.hidden;
       const target=data.items.find(item=>item.id===requested);
       requested=null;
       history.replaceState(history.state,'',location.pathname+'?'+new URLSearchParams({
@@ -136,7 +140,7 @@ export function mount(main,signal) {
       if(target&&desktop.matches) await choose(target.id);
       if(target&&!desktop.matches) list.querySelector('[data-campaign="'+target.id+'"]')?.scrollIntoView();
     }catch(error){
-      if(!signal.aborted&&id===sequence) {calendar.replaceChildren();list.replaceChildren();status.textContent=error.message;}
+      if(!signal.aborted&&id===sequence) {calendar.replaceChildren();list.replaceChildren();empty.hidden=true;add.hidden=false;status.textContent=error.message;}
     }
   }
   async function choose(id){

@@ -5,6 +5,7 @@ import {request} from '/polish/api-client.mjs';
 import {presetRange} from '/polish/controls.mjs';
 import {installRange} from '/polish/range-picker.mjs';
 import {drawTrend} from '/polish/trends.mjs';
+import {deltaIndicator} from '/polish/delta.mjs';
 import {money} from '/polish/money.mjs';
 import {reportIcon} from '/polish/report-icons.mjs';
 import {esc} from '/phase3/data-view.mjs';
@@ -69,9 +70,8 @@ function render(main,root,data,unitMode){
   info.hidden=false;
   root.innerHTML=`<div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi">
       <h2>${reportIcon(icons[row.key])}${row.label}</h2><strong class="number">${row.after}</strong>
-      <p class="compare-baseline meta">${row.ratio===null?'':`<span class="compare-pill ${row.ratio>0?'up':row.ratio<0?'down':''}">
-        ${reportIcon(row.ratio>0?'up':row.ratio<0?'down':'')}${row.growth}</span>`}
-        <span>เทียบ ${row.before}</span></p></article>`).join('')}</div>
+      <p class="compare-baseline meta">${row.ratio===null?'':deltaIndicator(row.ratio)}
+        <span class="kpi-baseline">เทียบ ${dates(a.period,dateFormat)} · ${row.before}</span></p></article>`).join('')}</div>
     <section class="panel detail-panel" data-trend-chart><h2>${reportIcon('trend')}เทียบตามลำดับวัน</h2><div class="trend-body"></div></section>
     <section class="panel detail-panel"><h2>${reportIcon('table')}รายละเอียดตัวชี้วัด</h2>
       <div class="table-wrap"><table aria-label="รายละเอียดตัวชี้วัด"><thead><tr>

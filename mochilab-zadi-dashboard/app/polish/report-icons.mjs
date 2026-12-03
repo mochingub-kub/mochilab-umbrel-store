@@ -32,6 +32,8 @@ export const controlIcon=name=>reportIcon(name,{control:true});
 export function enhanceReportIcons(root){
   const controls={
     '.download-menu summary':'download',
+    '.compare-presets-menu summary':'swap',
+    '.campaign-month-select [data-shift]':'more',
     '[data-swap]':'swap',
     '.info-note summary':'info',
     '.card-more':'more',
@@ -41,7 +43,7 @@ export function enhanceReportIcons(root){
   };
   for(const [selector,icon] of Object.entries(controls)){
     for(const element of root.querySelectorAll(selector)){
-      if(icon==='info') element.replaceChildren();
+      if(icon==='info'||element.matches('[data-shift]')) element.replaceChildren();
       if(icon==='download'){
         const label=document.createElement('span');
         label.className='download-label';
