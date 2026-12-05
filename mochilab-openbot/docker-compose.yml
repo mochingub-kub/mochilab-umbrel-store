@@ -20,7 +20,7 @@ services:
       - ${APP_DATA_DIR}/landing:/usr/share/nginx/html:ro
 
   openbot:
-    image: ghcr.io/nightly-labs/openbot:0.83.0@sha256:42940c2f807295a85fb1f47927b048276b83e145a35a0deef65250a031557920
+    image: ghcr.io/nightly-labs/openbot:0.84.0@sha256:0405efe3143f1a9d22b555f9e217b46f6999e7cedbd9ae80516309edbabd23a5
     restart: unless-stopped
     security_opt:
       - seccomp=${APP_DATA_DIR}/seccomp-workspace.json
