@@ -21,6 +21,12 @@ function daily(from,to,channel) {
     ${scope.sql}`,from,to,...scope.args);
 }
 
+export function salesTotals(db,from,to) {
+  const query=daily(from,to,'all');
+  const {salesCents,orders,units}=counts(db.prepare(query.sql).all(...query.args));
+  return {product_sales_thb:salesCents/100,orders,units};
+}
+
 function products(from,to,channel) {
   const scope=channelWhere(channel);
   return allRows(`SELECT day,channel,sku,product,sales,orders,units FROM sales_day_channel_sku
