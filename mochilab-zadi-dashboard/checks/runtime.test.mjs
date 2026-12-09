@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, rmSync} from 'node:fs';
+import {createHash, randomBytes} from 'node:crypto';
+import {existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer, get} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -101,6 +102,7 @@ test('signed requests reach all pages and APIs through the packaged runtime', as
     await response.text();
   }
   assert.equal((await call('/api/overview', owner, 'localhost')).status, 403);
+  assert.equal((await call('/api/summary/sales', owner)).status, 401);
   assert.equal((await call('/api/campaigns')).status,403);
   assert.equal((await call('/api/product-detail?sku=ITEM-01')).status,403);
   assert.equal((await call('/api/overview-context')).status,403);
@@ -644,19 +646,73 @@ test('daily sales charts distinguish covered zero days, separate uploads, and un
   assert.ok(productDetail(db,url).daily.every(row=>row.salesCents===null&&row.orders===null));
 });
 
-test('overview uses the full previous calendar month for a full month selection', async t=>{
-  const {Store}=await load('phase1/store.mjs');
-  const {overview}=await load('phase1/report.mjs');
-  const {compareSales}=await load('phase4/compare.mjs');
-  const dir=mkdtempSync(join(tmpdir(),'zadi-previous-month-'));
-  const {db}=new Store(join(dir,'calendar.sqlite'));
-  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+function seedCalendarSales(db) {
   db.exec(`INSERT INTO sales_day_channel VALUES
+    ('2026-09-30','Shopee',1250,1,3,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
     ('2026-10-01','Shopee',35000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
     ('2026-10-02','Shopee',50000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
     ('2026-10-31','Shopee',10000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
     ('2026-11-01','Shopee',150000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}'),
     ('2027-02-28','Shopee',80000,1,1,1,1,0,1,0,0,0,0,'[[0,0],[0,0],[0,0],[0,0],[0,0]]','{}')`);
+}
+
+test('sales summary returns Bangkok totals and requires its own bearer token', async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-10-01T17:30:00Z')});
+  const dir=mkdtempSync(join(tmpdir(),'zadi-sales-summary-'));
+  const dbPath=join(dir,'calendar.sqlite');
+  const {db}=new Store(dbPath);
+  seedCalendarSales(db);
+  db.close();
+  const app=startUmbrelServer({...base,ZADI_DB_PATH:dbPath,
+    ZADI_ACCESS_ISSUER:'https://unit-test.cloudflareaccess.com',
+    ZADI_ACCESS_AUDIENCE:'zadi-test',ZADI_OWNER_EMAIL:'owner@example.test',ZADI_APP_HOST:'zadi.example.test'});
+  t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+  await wait(app.server);
+  const path='/api/summary/sales';
+  const token=randomBytes(32).toString('hex');
+  const headers={authorization:'Bearer '+token};
+  const getSummary=options=>fetch(origin(app.server)+path,options);
+  assert.equal((await getSummary({headers})).status,401);
+
+  const hashPath=join(dir,'sales-summary-token.sha256');
+  writeFileSync(hashPath,createHash('sha256').update(token).digest('hex')+'\n',{mode:0o600});
+  assert.equal((await getSummary()).status,401);
+  assert.equal((await getSummary({headers:{authorization:'Bearer invalid'}})).status,401);
+  for(const method of ['HEAD','POST']){
+    const response=await getSummary({method,headers});
+    assert.equal(response.status,405);
+    assert.equal(response.headers.get('allow'),'GET');
+  }
+  for(const other of ['/','/api/overview','/api/uploads','/api/orders','/api/summary/sales/']){
+    const response=await fetch(origin(app.server)+other,{headers});
+    assert.equal(response.status,403,other);
+  }
+
+  const response=await getSummary({headers});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  const totals={
+    today:{product_sales_thb:500,orders:1,units:1},
+    month_to_date:{product_sales_thb:850,orders:2,units:2},
+    data_updated_at:null,
+  };
+  assert.deepEqual(await response.json(),totals);
+  const upload=app.store.db.prepare(`INSERT INTO upload_jobs(id,sha256,filename,created,status,summary,total)
+    VALUES(?,?,'fixture.csv',?,?,'{}',0)`);
+  const lastUpload='2026-10-01T17:05:00.000Z';
+  upload.run('older','fixture-1','2026-10-01T16:00:00.000Z','complete');
+  upload.run('latest','fixture-2',lastUpload,'complete');
+  upload.run('pending','fixture-3','2026-10-01T17:10:00.000Z','ready');
+  assert.deepEqual(await (await getSummary({headers})).json(),{...totals,data_updated_at:lastUpload});
+});
+
+test('overview uses the full previous calendar month for a full month selection', async t=>{
+  const {overview}=await load('phase1/report.mjs');
+  const {compareSales}=await load('phase4/compare.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'zadi-previous-month-'));
+  const {db}=new Store(join(dir,'calendar.sqlite'));
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+  seedCalendarSales(db);
   const full=overview(db,'2026-11-01','2026-11-30','all');
   assert.deepEqual(full.previousPeriod,{from:'2026-10-01',to:'2026-10-31',calendarMonth:true});
   const comparison=compareSales(db,new URL('http://local/api/compare?aFrom=2026-10-01&aTo=2026-10-31&bFrom=2026-11-01&bTo=2026-11-30'));

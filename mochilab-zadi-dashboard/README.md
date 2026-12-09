@@ -3,9 +3,24 @@
 The Umbrel gateway publishes port **18083**. It forwards requests to the Node
 service on its Docker network. Cloudflare Access supplies the JWT, and the Node
 service checks the issuer, audience, signature, expiry, owner email and host
-before serving any page, asset or API response. Set up an Access policy for
+before serving dashboard pages, assets and APIs. Set up an Access policy for
 one owner and use the public HTTPS address. Keep the standard Umbrel proxy
 auth disabled for this app so it can forward requests from the tunnel.
+
+## LAN sales totals
+
+`GET /api/summary/sales` accepts an `Authorization: Bearer <token>` header.
+Generate a random 32-byte token encoded as hex and store it in the client's
+private token file. Put the SHA-256 hash of the token text (without its final
+newline) in `/Apps/mochilab-zadi-dashboard/data/sales-summary-token.sha256`.
+Store the hash as a single hex line, owned and readable by UID 1000 (mode 600).
+The server reads the hash on each request.
+
+The response contains `today` and `month_to_date`, each with
+`product_sales_thb`, `orders` and `units`. Both periods end on the current
+Bangkok date. `data_updated_at` is the upload timestamp of the latest
+completed sales import recorded in upload history, or `null` if none exists.
+The Cloudflare Access policy still covers all requests to the public hostname.
 
 ## Install and seed the database
 

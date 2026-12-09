@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:9ce05a2fe43b0e9e98f56670f759115a7deb8a6b@sha256:55a46d21c87493cdf3a8c70fb403fb6fa7c6fc00dafd489b513d7bcb4165f703
+    image: ghcr.io/mochingub-kub/mochilab-zadi-dashboard:6e83ff05651736a93dff244dcd8c7e3a5581753f@sha256:a2b5064699519042254c1b16d53807a772d0859d06844021e023b0f8b117a44d
     user: "1000:1000"
     restart: unless-stopped
     read_only: true

@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {dirname,resolve} from 'node:path';
 import {sharedFiles} from '../polish/shell.mjs';
 import {aliases} from '../polish/routes.mjs';
 import {buildPageAssets} from '../polish/page-assets.mjs';
@@ -14,6 +14,7 @@ import {parseChannel,includesChannel} from '../phase1/channel-scope.mjs';
 import {aggregate} from '../review-20261112/test-source/lib/engine.mjs';
 import {resolveAuthConfig,createAccessVerifier} from './access.mjs';
 import {scheduleNightlyBackup} from './backup.mjs';
+import {createSalesSummaryRoute} from './sales-summary.mjs';
 
 const isoDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>='1900-01-01'&&date<='9999-12-31'&&
   Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
@@ -46,6 +47,7 @@ export function startProductionServer(env=process.env) {
   ]);
   const marketing=new Marketing(store);
   const uploadRoute=connectUploads(store,localFiles,{marketing});
+  const salesSummaryRoute=createSalesSummaryRoute(db,resolve(dirname(dbPath),'sales-summary-token.sha256'));
   const analyticsRoute=connectAnalytics(store,localFiles,marketing);
   const operationsRoute=connectOperations(store,localFiles);
   for(const [path,file] of sharedFiles) localFiles.set(path,file);
@@ -60,6 +62,7 @@ export function startProductionServer(env=process.env) {
     res.setHeader('CDN-Cache-Control','no-store');
     res.setHeader('Cloudflare-CDN-Cache-Control','no-store');
     try {
+      if(req.url==='/api/summary/sales') return salesSummaryRoute(req,res,json);
       if(!await authorized(req)) return json(res,403,{error:'Owner authorization required'});
       const proto=req.headers['x-forwarded-proto']==='https'||(authConfig.mode==='access'&&!authConfig.testJwksUrl)?'https':'http';
       const host=req.headers.host??authConfig.appHost;
