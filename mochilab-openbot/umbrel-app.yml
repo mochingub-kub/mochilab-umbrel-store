@@ -5,7 +5,7 @@ storage:
 category: ai
 name: OpenBot
 tagline: Persistent AI teammates on your Umbrel
-version: "0.87.0-1"
+version: "0.88.0-1"
 description: >-
   Run the official OpenBot Docker server on your own umbrelOS device.
   OpenBot works in the background and you connect through the OpenBot web or desktop client.
@@ -24,7 +24,7 @@ description: >-
   community package provided as is, without warranty or guaranteed maintenance or support.
   Use at your own risk. The package author does not troubleshoot or fix third-party installations.
 releaseNotes: >-
-  Update the self-hosted OpenBot engine to 0.87.0. Preserves phone chat replies
+  Update the self-hosted OpenBot engine to 0.88.0. Preserves phone chat replies
   during connection breaks and adds a collapsible Thinking section. Rollback may require
   restoring the matching pre-upgrade app data.
   Preserve V3 Codex Workspace-only AppArmor and Seccomp enforcement, the existing
