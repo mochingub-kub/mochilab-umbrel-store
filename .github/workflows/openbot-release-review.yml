@@ -2,8 +2,9 @@ name: Review newer stable OpenBot releases
 
 on:
   schedule:
-    # 06:00 in Asia/Bangkok; runs only after merged into main
-    - cron: '0 23 * * *'
+    # Every hour at minute 17 (UTC); runs only after merged into main.
+    # Changed from daily 06:00 Asia/Bangkok on 2026-12-11 (owner request).
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
