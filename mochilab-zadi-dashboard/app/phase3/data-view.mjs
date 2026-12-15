@@ -99,9 +99,48 @@ const uploadGuide=()=>`<details class="upload-guide"><summary>ไฟล์ที
   <li>ไฟล์ยอดขายที่ทับช่วงเดิม ระบบแทนออเดอร์เดิมด้วยเลขออเดอร์ ไม่นับซ้ำ</li>
   <li>ไฟล์การตลาดและ Affiliate ต้องครอบช่วงเดิมทั้งหมดถึงจะแทนได้ ทับกันบางส่วนระบบจะไม่รับ</li>
   <li>ยอดขายก่อน 1 ก.ย. 2569 ล็อกเป็นข้อมูลย้อนหลัง อัปโหลดทับไม่ได้</li></ul></details>`;
-export function content({queue=[],history=[],marketingHistory=[],hasMore=false}) {
+
+// Data coverage: one row per data set, one cell per month, and a short list of what to fill in.
+const thMonths=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const shortDay=iso=>iso?`${Number(iso.slice(8,10))} ${thMonths[Number(iso.slice(5,7))-1]}`:'—';
+const monthLabel=m=>`${thMonths[Number(m.slice(5,7))-1]} ${String(Number(m.slice(0,4))+543).slice(2)}`;
+const span=g=>g.from===g.to?shortDay(g.from):g.from.slice(0,7)===g.to.slice(0,7)?`${Number(g.from.slice(8,10))}–${shortDay(g.to)}`:`${shortDay(g.from)} – ${shortDay(g.to)}`;
+const cellText={full:'ครบ',partial:'ไม่ครบ',current:'ไม่ครบ',missing:'ขาด',pending:'ยังไม่อัป',locked:'ล็อก',none:''};
+function coverageCell(cell,extra=''){
+  const detail=cell.orders!=null?`${n.format(cell.known)} / ${n.format(cell.orders)} ออเดอร์`:cell.missing?.length?'ขาด '+cell.missing.map(span).join(', '):'';
+  return `<td class="cov cov-${cell.state}${extra?' cov-old':''}"${detail?` title="${esc(detail)}"`:''}><span>${cellText[cell.state]??''}</span></td>`;
+}
+function coveragePanel(coverage){
+  if(!coverage) return '';
+  const {months,groups}=coverage;
+  const lag=day=>day?Math.max(0,Math.round((Date.parse(coverage.today)-Date.parse(day))/86400000)-1):null;
+  const chip=(label,day)=>{const late=lag(day);return `<div class="cov-chip${late>7?' late':''}"><span>${label}</span><strong>${shortDay(day)}</strong>${late>0?`<small>ช้า ${n.format(late)} วัน</small>`:''}</div>`;};
+  const old=i=>i<months.length-3?' class="cov-old"':'';
+  const todo=[];
+  for(const group of groups) for(const row of group.rows) for(const month of months){
+    const cell=row.cells[month];
+    if(['partial','current','missing','pending'].includes(cell.state)){
+      const what=cell.orders!=null?`${monthLabel(month)} · ${n.format(cell.orders-cell.known)} ออเดอร์ไม่มีที่มา`:(cell.missing??[]).map(span).join(', ');
+      todo.push(`<li class="todo-${cell.state}"><strong>${esc(row.label)}</strong><span>${what||monthLabel(month)}</span></li>`);
+    }
+  }
+  const behind=groups[0].rows.filter(r=>r.key!=='eve'&&r.latest&&coverage.salesNewest&&r.latest<coverage.salesNewest);
+  return `<section class="panel coverage-panel" aria-labelledby="coverage-title">
+    <div class="panel-head"><h2 id="coverage-title">ข้อมูลครบถึงไหน</h2><small class="meta">วันนี้ ${shortDay(coverage.today)}</small></div>
+    <div class="cov-chips">${chip('ยอดขายครบทุกแหล่งถึง',coverage.salesThrough)}${chip('การตลาดถึง',coverage.marketingThrough)}${chip('Affiliate ล่าสุด',coverage.affiliateLatest)}</div>
+    ${behind.length?`<p class="notice">ยอดขายแต่ละแหล่งถึงไม่เท่ากัน: ${behind.map(r=>`${esc(r.label)} ถึง ${shortDay(r.latest)}`).join(' · ')} ส่วนแหล่งอื่นถึง ${shortDay(coverage.salesNewest)} ยอดรวมหลังวันนั้นยังไม่ครบ</p>`:''}
+    <div class="cov-wrap"><table class="cov-table"><thead><tr><th scope="col">ข้อมูล</th><th scope="col" class="cov-latest">ล่าสุด</th>
+      ${months.map((m,i)=>`<th scope="col"${old(i)}>${monthLabel(m)}</th>`).join('')}</tr></thead>
+      ${groups.map(group=>`<tbody><tr class="cov-group"><th colspan="${months.length+2}" scope="colgroup">${group.title}</th></tr>
+        ${group.rows.map(row=>`<tr><th scope="row"${row.key==='tiktok-source'?'':' translate="no"'}>${esc(row.label)}<small class="cov-latest-sm">${row.latest?'ล่าสุด '+shortDay(row.latest):''}</small></th><td class="cov-latest">${row.latest?shortDay(row.latest):'—'}</td>${months.map((m,i)=>coverageCell(row.cells[m],old(i))).join('')}</tr>`).join('')}</tbody>`).join('')}
+    </table></div>
+    <details class="cov-todo"${todo.length?'':' hidden'}><summary>ต้องเติม ${n.format(todo.length)} รายการ</summary><ul>${todo.join('')}</ul></details>
+    <p class="meta cov-legend"><span class="cov-key cov-full">ครบ</span><span class="cov-key cov-partial">ไม่ครบ</span><span class="cov-key cov-missing">ขาด</span><span class="cov-key cov-pending">ยังไม่อัป</span><span>ยอดขายนับจากวันที่มีออเดอร์ในไฟล์ วันที่ไม่มีออเดอร์ช่วงต้นหรือท้ายเดือนจึงยังนับว่าครบ</span></p>
+  </section>`;
+}
+export function content({queue=[],history=[],marketingHistory=[],hasMore=false,coverage=null}) {
   const picked=queue.filter(item=>item.selected&&canConfirm(item)).length;
-  return `<div class="data-layout"><section class="panel upload-panel" aria-labelledby="upload-title">
+  return `${coveragePanel(coverage)}<div class="data-layout"><section class="panel upload-panel" aria-labelledby="upload-title">
     <div class="panel-head"><h2 id="upload-title">เพิ่มไฟล์ยอดขายหรือการตลาด</h2></div>
     <div class="drop-target" id="drop-target">
       <strong>ลากไฟล์มาวางที่นี่</strong>
