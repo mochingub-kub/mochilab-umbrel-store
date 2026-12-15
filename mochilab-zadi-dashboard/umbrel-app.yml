@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.19"
+version: "0.3.20"
 port: 18083
 storage:
   dataRoot: data
@@ -28,7 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ไฟล์ Excel ส่วน "สรุปสินค้าขายออก" นับชิ้นครบทุกออเดอร์ที่นับยอดขายแล้ว ออเดอร์ที่ ZORT ยังไม่ตัดสต็อก (เช่น กำลังส่ง หรือ ที่ต้องจัดส่ง)
-  นับจากรายการในออเดอร์และแสดงในคอลัมน์ใหม่ "รอ ZORT ตัดสต็อก" ถ้ามีออเดอร์ที่นับชิ้นไม่ได้จะขึ้นใน "รายการตรวจสอบ"
-  สถานะ Facebook "รอโอน" นับเป็นรอชำระ ไม่นับยอดขายจนกว่าลูกค้าโอน (ข้อมูลก่อนวันปิดยอดย้อนหลังไม่เปลี่ยน)
-  ตัวนับของแถมรวมของแถมจาก Facebook แล้ว
+  แก้สถานะ Facebook "รอโอน" กลับเป็นนับยอดขาย: ใน ZORT สถานะนี้แปลว่าลูกค้าชำระเงินแล้ว รอโอนสินค้าออกจากคลัง (ยังไม่เรียกขนส่ง)
+  ชิ้นของออเดอร์เหล่านี้แสดงในคอลัมน์ "รอ ZORT ตัดสต็อก" จนกว่า ZORT จะสำเร็จ

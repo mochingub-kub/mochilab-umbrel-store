@@ -15,16 +15,19 @@ function liveStatusRules(rules) {
   return {...rules,statuses:[...rules.statuses,tiktokUnpaid]};
 }
 
-// v0.3.19: Facebook "รอโอน" means the customer has not transferred yet. It is unpaid, not a sale.
-// Migrate only the untouched legacy default, once. An owner who sets it back later keeps that choice.
-export const FACEBOOK_TRANSFER_MIGRATION='facebook-transfer-unpaid';
+// Facebook ZORT status "รอโอน" (owner, 2026-12-15): the customer has paid and the goods wait to be
+// transferred out of the warehouse (no carrier called yet). It is a sale. ZORT keeps payment and
+// order status apart; this status is the order status. v0.3.19 wrongly made it unpaid.
+// Migrate only the two known defaults, once. An owner who sets another value later keeps that choice.
+export const FACEBOOK_TRANSFER_MIGRATION='facebook-transfer-paid-awaiting-dispatch';
 const legacyFacebookTransfer={channel:'Facebook',status:'รอโอน',group:'Sales Active',gross:1,sales:1,cancelled:0,stock:1};
 const unpaidFacebookTransfer={channel:'Facebook',status:'รอโอน',group:'Pending Payment',gross:1,sales:0,cancelled:0,stock:0};
+const paidFacebookTransfer={channel:'Facebook',status:'รอโอน',group:'Sales Active',gross:1,sales:1,cancelled:0,stock:0};
 export function migrateStatusRules(rules) {
   const done=Array.isArray(rules.statusMigrations)?rules.statusMigrations:[];
   if (done.includes(FACEBOOK_TRANSFER_MIGRATION)) return null;
-  return {...rules,statusMigrations:[...done,FACEBOOK_TRANSFER_MIGRATION],
-    statuses:rules.statuses.map(row=>isDeepStrictEqual(row,legacyFacebookTransfer)?{...unpaidFacebookTransfer}:row)};
+  return {...rules,statusMigrations:[...done.filter(id=>id!=='facebook-transfer-unpaid'),FACEBOOK_TRANSFER_MIGRATION],
+    statuses:rules.statuses.map(row=>isDeepStrictEqual(row,legacyFacebookTransfer)||isDeepStrictEqual(row,unpaidFacebookTransfer)?{...paidFacebookTransfer}:row)};
 }
 
 function groups(rows, key) {
