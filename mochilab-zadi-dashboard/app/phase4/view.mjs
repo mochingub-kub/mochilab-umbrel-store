@@ -84,7 +84,8 @@ function channelView(data,showZero) {
   const toggle=channels.some(row=>row.salesCents===0)?
     `<button class="channel-zero-toggle" type="button" role="switch" data-show-zero aria-checked="${showZero}">แสดงช่องทางที่ไม่มียอด</button>`:'';
   const samples=zeroValue.filter(row=>row.samples||row.freeGiftLines).map(row=>
-    `${channelLabel(row.channel)} · ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์ · ของแถม ${number(row.freeGiftLines)} บรรทัด`);
+    [channelLabel(row.channel),...(row.samples?[`ตัวอย่าง affiliate ${number(row.samples)} ออเดอร์`]:[]),
+      ...(row.freeGiftLines?[`ของแถม ${number(row.freeGiftLines)} บรรทัด`]:[])].join(' · '));
   const estimate=channels.find(row=>row.note)?.note;
   const notes=[estimate,...samples].filter(Boolean).join('\n');
   const performance=table(['ช่องทาง','ยอดขาย','ออเดอร์','ชิ้น','เฉลี่ย/ออเดอร์','มัธยฐาน','ชิ้น/ออเดอร์','สัดส่วนยอด'],

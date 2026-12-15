@@ -167,11 +167,11 @@
     {
       "channel": "Facebook",
       "status": "รอโอน",
-      "group": "Sales Active",
+      "group": "Pending Payment",
       "gross": 1,
-      "sales": 1,
+      "sales": 0,
       "cancelled": 0,
-      "stock": 1
+      "stock": 0
     },
     {
       "channel": "Lazada",
@@ -236,5 +236,8 @@
       "cancelled": 1,
       "stock": 0
     }
+  ],
+  "statusMigrations": [
+    "facebook-transfer-unpaid"
   ]
 }
