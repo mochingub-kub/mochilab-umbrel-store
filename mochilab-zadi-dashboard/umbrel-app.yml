@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.11"
+version: "0.3.12"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,6 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  อัปโหลดไฟล์ ZORT ได้แม้สินค้าตัวเดียวกันในออเดอร์เดียวกันอยู่คนละแถว ระบบนับเป็นหลายชิ้นเมื่อยอดตรงกับยอดเอกสาร
-  และยังแจ้งเตือนเมื่อแถวซ้ำทำให้ยอดเกินยอดเอกสาร
+  หน้าเปรียบเทียบแสดงทั้งช่วง A และ B พร้อม % เปลี่ยนแปลงทุกตัวชี้วัด และเพิ่มตารางแยกตามช่องทางและหมวดหมู่
+  ตารางสินค้าที่ทำให้ยอดเปลี่ยนอ่านง่ายขึ้น เพิ่มปุ่มสลับภาษา TH/EN มุมขวาบน
+  อัปโหลดไฟล์ ZORT ที่มีสินค้าตัวเดียวกันอยู่คนละแถวได้
