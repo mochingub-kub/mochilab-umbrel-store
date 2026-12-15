@@ -57,14 +57,8 @@ function salesTrend(db,period,includeChannels=false){
   return {unit:'month',rows:[...months.values()]};
 }
 
-export function productsReport(db,period) {
-  const {from,to,channel}=period;
-  const {from:previousFrom,to:previousTo}=precedingPeriod(period);
-  const previous={from:previousFrom,to:previousTo};
-  const current=rangeSummary(db,from,to,channel);
-  const old=rangeSummary(db,previous.from,previous.to,channel);
-  const currentSku=new Map(current.products.map(p=>[p.sku,p]));
-  const oldSku=new Map(old.products.map(p=>[p.sku,p]));
+// Category of each SKU: the current catalog when it is set, else owner overrides, the stored catalog, then ZORT line categories in [from,to].
+export function skuCategories(db,from,to,channel) {
   const catalog=db.prepare('SELECT payload FROM sku_catalog WHERE sku=?');
   const rules=JSON.parse(db.prepare('SELECT payload FROM rules JOIN rules_history USING(revision)').get().payload);
   const overrides=rules.skuCategories??{};
@@ -74,11 +68,28 @@ export function productsReport(db,period) {
     MIN(json_extract(l.payload,'$.category')) AS first,MAX(json_extract(l.payload,'$.category')) AS last
     FROM source_orders o JOIN source_lines l ON o.id=l.order_id WHERE o.day BETWEEN ? AND ?
     ${scope.sql} AND COALESCE(json_extract(l.payload,'$.category'),'')<>''
-    GROUP BY sku`).all(previous.from,to,...scope.args).map(row=>[row.sku,row.first===row.last?row.first:null]));
+    GROUP BY sku`).all(from,to,...scope.args).map(row=>[row.sku,row.first===row.last?row.first:null]));
+  const item=sku=>currentCatalog?currentCatalog.get(sku):JSON.parse(catalog.get(sku)?.payload??'null');
+  const category=sku=>{
+    const entry=item(sku);
+    return currentCatalog?(entry?.category??null):Object.hasOwn(overrides,sku)?overrides[sku]:entry?.category??categories.get(sku)??null;
+  };
+  return {item,category,currentCatalog};
+}
+
+export function productsReport(db,period) {
+  const {from,to,channel}=period;
+  const {from:previousFrom,to:previousTo}=precedingPeriod(period);
+  const previous={from:previousFrom,to:previousTo};
+  const current=rangeSummary(db,from,to,channel);
+  const old=rangeSummary(db,previous.from,previous.to,channel);
+  const currentSku=new Map(current.products.map(p=>[p.sku,p]));
+  const oldSku=new Map(old.products.map(p=>[p.sku,p]));
+  const {item:catalogItem,category:categoryOf,currentCatalog}=skuCategories(db,previous.from,to,channel);
   const products=[...new Set([...currentSku.keys(),...oldSku.keys()])].map(sku=>{
     const now=currentSku.get(sku),before=oldSku.get(sku);
-    const item=currentCatalog?currentCatalog.get(sku):JSON.parse(catalog.get(sku)?.payload??'null');
-    return {sku,product:now?.product||before?.product||item?.name||sku,category:currentCatalog?(item?.category??null):Object.hasOwn(overrides,sku)?overrides[sku]:item?.category??categories.get(sku)??null,
+    const item=catalogItem(sku);
+    return {sku,product:now?.product||before?.product||item?.name||sku,category:categoryOf(sku),
       ...(currentCatalog?{mixedCategory:!!item?.mixedCategory}:{}),
       type:item?.type??'Unverified',units:now?.units??0,salesCents:now?.salesCents??0,
       previousUnits:before?.units??0,previousSalesCents:before?.salesCents??0};

@@ -123,6 +123,7 @@ export function mount(main,signal) {
       const product=make('a',item.product||item.sku,'item-name drill-link');
       product.href=productLink(data.period,item.sku);
       product.title=item.product||item.sku;
+      product.setAttribute('translate','no');
       const figures=make('span',undefined,'top-bar-figures');
       figures.append(make('strong',money(item.salesCents)),make('small',integer.format(item.units)+' ชิ้น'));
       appendDelta(figures,delta(item.salesCents,item.previousSalesCents));

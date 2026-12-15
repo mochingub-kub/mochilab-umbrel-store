@@ -19,15 +19,16 @@ const navigation=(mobile,active)=>{
     [['overview','ภาพรวม','overview'],['products','เจาะลึก','insights'],['compare','เปรียบเทียบ','compare'],['marketing','การตลาด &amp; แคมเปญ','growth']];
   return `<nav class="${mobile?'bottom-tabs':'top-tabs'} zadi-nav" aria-label="หน้าหลัก"><ul class="tab-list">${items(rows,active)}</ul></nav>`;
 };
+const langSwitch='<div class="lang-switch" role="group" aria-label="ภาษา / Language" translate="no"><button type="button" data-lang="th" aria-pressed="true">TH</button><button type="button" data-lang="en" aria-pressed="false">EN</button></div>';
 export function sharedPage(html,active){
   const group=section(active);
   const sub=groups[group]?`<nav class="section-tabs zadi-nav" aria-label="หน้าในหมวด"><ul>${items(groups[group],active)}</ul></nav>`:'';
   const manage=`<details class="manage-menu zadi-nav"${group==='manage'?' data-current="true"':''}><summary>จัดการ</summary><ul>${items(groups.manage,active)}</ul></details>`;
   return html.replace(/<header class="site-head shell">[\s\S]*?<\/header>/,
-    `<header class="site-head shell"><a class="wordmark zadi-nav" href="/">ZADI <small>&amp;</small> JO</a>${navigation(false,active)}${manage}</header>`)
+    `<header class="site-head shell"><a class="wordmark zadi-nav" href="/">ZADI <small>&amp;</small> JO</a>${navigation(false,active)}<div class="head-end">${langSwitch}${manage}</div></header>`)
     .replace(/<nav class="bottom-tabs"[^>]*>[\s\S]*?<\/nav>/,navigation(true,active))
     .replace(/<main\b[^>]*>/,opening=>opening.replace('>',' data-section-page="'+group+'">')+sub)
     .replace('</head>',`<style>${css}</style></head>`);
 }
-export const sharedFiles=new Map(['dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown','drilldown','compare-presets','report-icons','marketing-chart','report-header'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
+export const sharedFiles=new Map(['i18n','i18n-en','dates','routes','trend-scale','trends','range-picker','delta','controls','money','categories','dropdown','drilldown','compare-presets','report-icons','marketing-chart','report-header'].map(name=>[`/polish/${name}.mjs`,['text/javascript',read(name+'.mjs')]]));
 sharedFiles.set('/polish/channel-options.mjs',['text/javascript',read('../review-20261112/test-source/lib/channels.mjs')]);

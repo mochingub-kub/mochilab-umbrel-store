@@ -139,7 +139,7 @@ export function mount(main,signal) {
         detail.innerHTML=`<div class="ops-card-head"><h2>${escaped(o.orderId)}</h2></div><dl>${items.map(([key,value])=>
           `<div><dt>${key}</dt><dd>${value||'—'}</dd></div>`).join('')}</dl>
           <h3>รายการสินค้า</h3>${o.lines.length?listTable(['สินค้า','จำนวน','คืน','มูลค่า (บาท)'],o.lines.map(l=>
-            [escaped((l.product??'')+(l.sku?' · '+l.sku:'')+(l.lineType==='free_gift'?' · ของแถม':'')),escaped(l.qty??'—'),escaped(l.returned??'—'),lineMoney(l.valueCents)])):
+            ['<span translate="no">'+escaped((l.product??'')+(l.sku?' · '+l.sku:''))+'</span>'+(l.lineType==='free_gift'?' · ของแถม':''),escaped(l.qty??'—'),escaped(l.returned??'—'),lineMoney(l.valueCents)])):
             '<p class="meta">ไม่มีรายละเอียดรายบรรทัดในข้อมูลที่เก็บไว้</p>'}
           <h3>ประวัติสถานะจากไฟล์</h3><ul class="ops-hist">${o.revisionHistory.map(h=>`<li>${escaped(statusLabel(h.status))} · ${h.observedAt?'นำเข้า '+date(h.observedAt):'วันที่ออเดอร์ '+date(h.day)}${h.filename?' · '+escaped(h.filename):''}</li>`).join('')||'<li>ไม่มีสถานะในหลักฐานที่เก็บไว้</li>'}</ul>`;
       }catch(error){
@@ -168,7 +168,7 @@ export function mount(main,signal) {
     function cells(kind,row){
       return keys[kind].map(key=>{
         const value=row[key],aria=escaped((kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key])+(kind==='sku'?' '+row.sku:''));
-        if(kind==='sku'&&key!=='category') return escaped(key==='name'&&row.mixedCategory?value+' · ชุดผสม':value);
+        if(kind==='sku'&&key!=='category') return key==='name'?'<span translate="no">'+escaped(value)+'</span>'+(row.mixedCategory?' · ชุดผสม':''):escaped(value);
         if(kind==='sku'&&key==='category'&&state.categoryOptions){
           return `<select name="category" aria-label="${aria}"><option value="">ยังไม่ระบุหมวด</option>${Object.entries(state.categoryOptions)
             .map(([key,label])=>`<option value="${escaped(key)}"${key===value?' selected':''}>${escaped(label)}</option>`).join('')}</select>`;
