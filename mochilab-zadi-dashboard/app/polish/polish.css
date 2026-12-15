@@ -1118,3 +1118,22 @@ main :is(.section-tabs a[aria-current],.detail-tabs button[aria-pressed=true],.t
 .creator-chips .chip.active .meta{color:#d4d4d8}
 .creator-list .creator-list-table :is(th,td):nth-child(2){text-align:end}
 .creator-list [data-creator-more]{margin-top:8px}
+/* v0.3.16 polish: whole tables without inner scroll, numbers on one line, even stripes on row headers */
+.creator-panel .table-wrap{max-height:none}
+.creator-panel td{white-space:nowrap}
+.creator-panel tbody tr:nth-child(even) th{background:#fafafa}
+.creator-panel .creator-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 16px;margin:8px 0 16px}
+.creator-panel .creator-tiles dt{font-size:13px;color:var(--secondary)}
+.creator-panel .creator-tiles dd{margin:2px 0 0;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.affiliate-totals{border-top:0;padding-top:0;margin-top:var(--step-4)}
+.affiliate-totals .metric-groups{display:grid;grid-template-columns:2fr 1fr 2.5fr 1.6fr;gap:16px 24px;margin-top:8px}
+.affiliate-totals .metric-group h3{margin:0 0 6px;font-size:13px;font-weight:500;color:var(--secondary)}
+.affiliate-totals .metric-group dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px 12px;margin:0}
+.affiliate-totals .metric-group dt{font-size:13px;color:var(--secondary)}
+.affiliate-totals .metric-group dd{margin:2px 0 0;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+@media(max-width:1100px){.affiliate-totals .metric-groups{grid-template-columns:1fr 1fr}}
+.creator-panel tbody th{white-space:nowrap}
+.creator-panel thead th{white-space:nowrap}
+.creator-list .creator-list-table table{min-width:1040px}
+.affiliate-totals .metric-group dl{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.creator-panel td.wrap{white-space:normal;min-width:160px}

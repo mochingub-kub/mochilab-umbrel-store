@@ -559,6 +559,16 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 .meta { margin: 4px 0 0; }
 .drop-target { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 154px; text-align: center;
   border: 1px dashed #a1a1aa; margin-top: 12px; background: #fafafa; border-radius: 8px; padding: 12px; }
+.upload-guide { margin-top: 12px; font-size: 14px; }
+.upload-guide summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
+.upload-guide h4 { margin: 12px 0 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
+.guide-list { list-style: none; margin: 0; padding: 0; }
+.guide-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.guide-name,.guide-where { display: grid; gap: 2px; align-content: start; }
+.guide-name strong { font-weight: 500; }
+.upload-guide code { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.guide-rules { margin: 10px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 13px; }
+.guide-rules li + li { margin-top: 4px; }
 .drop-target.over { background: var(--brand-track); border-color: var(--brand); }
 .upload-button,#confirm-jobs { color: var(--paper); background: var(--brand); border: 1px solid var(--brand);
   padding: 6px 14px; min-height: 36px; border-radius: 8px; font: inherit; cursor: pointer; }
@@ -637,7 +647,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
     <div class="drop-target" id="drop-target">
       <strong>ลากไฟล์มาวางที่นี่</strong>
       <label class="upload-button">เลือกไฟล์<input id="pick-files" type="file" accept=".csv,.xlsx" multiple aria-label="เลือกไฟล์ยอดขายหรือการตลาด"></label>
-      <small>ยอดขาย Shopee, TikTok Shop, ZORT, EVE AND BOY · การตลาด TikTok Product Analytics และ Shopee Shop Stats · สูงสุด 8 MB ต่อไฟล์</small>
+      <small>.csv หรือ .xlsx · สูงสุด 8 MB ต่อไฟล์ · ระบบแยกชนิดไฟล์ให้เอง</small>
     </div>
 
     </section><section class="panel history-panel" aria-labelledby="history-title">
