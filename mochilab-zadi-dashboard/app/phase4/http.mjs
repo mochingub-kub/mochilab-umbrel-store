@@ -1,4 +1,5 @@
 import {creatorReport,indexAttribution} from './attribution.mjs';
+import {dataCoverage} from './coverage.mjs';
 import {shopeeAffiliateReport,tiktokAffiliateSummary,tiktokCreatorList} from './affiliate.mjs';
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
@@ -81,6 +82,10 @@ export function analyticsRoute(db,marketing,store) {
           const report=creatorReport(db,url);
           return {...report,affiliate:tiktokAffiliateSummary(db,report.period),creatorList:tiktokCreatorList(db,report.period)};
         }));
+      }
+      if(url.pathname==='/api/data-coverage'&&req.method==='GET'){
+        indexAttribution(db);
+        return json(res,200,readSnapshot(db,()=>dataCoverage(db)));
       }
       if(url.pathname==='/api/shopee-affiliates'&&req.method==='GET'){
         return json(res,200,readSnapshot(db,()=>shopeeAffiliateReport(db,salesPeriod(db,url))));

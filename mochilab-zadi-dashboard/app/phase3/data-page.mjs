@@ -6,7 +6,7 @@ export function mount(main,signal) {
 
   const root=main.querySelector('#data-content');
   const status=main.querySelector('#data-status');
-  let queue=[],history=[],marketingHistory=[],next=null,uploads=0;
+  let queue=[],history=[],marketingHistory=[],next=null,uploads=0,coverage=null;
   const waiting=[];
   const api='/api/uploads';
   const marketingApi='/api/marketing-imports';
@@ -17,7 +17,7 @@ export function mount(main,signal) {
     const opened=[...root.querySelectorAll('details')].map(node=>node.open);
     const focus=document.activeElement;
     const key=focus?.dataset?.pick??focus?.dataset?.cancel;
-    root.innerHTML=content({queue,history,marketingHistory,hasMore:next!==null});
+    root.innerHTML=content({queue,history,marketingHistory,hasMore:next!==null,coverage});
     enhanceReportIcons(root);
     root.querySelectorAll('details').forEach((node,i)=>{if (opened[i]!==undefined) node.open=opened[i];});
     if (key) [...root.querySelectorAll('[data-pick],[data-cancel]')]
@@ -31,6 +31,9 @@ export function mount(main,signal) {
     else items[at]=job;
   }
   function error(message) { status.textContent=message; }
+  async function refreshCoverage() {
+    try { coverage=await request('/api/data-coverage'); draw(); } catch { /* the panel stays hidden */ }
+  }
   async function addFiles(files) {
     waiting.push(...files);
     if (uploads||!waiting.length) return;
@@ -112,6 +115,7 @@ export function mount(main,signal) {
           } catch (err) { error(err.message); }
         }
         if (refreshMarketing) marketingHistory=(await request(marketingApi)).jobs;
+        refreshCoverage();
       }
       draw();
     } catch (err) { error(err.message); button.disabled=false; }
@@ -129,6 +133,7 @@ export function mount(main,signal) {
         queue.push({...item,selected:canConfirm(item)});
       }
       draw();
+      refreshCoverage();
     } catch (err) { error(err.message); }
   }
   let polling=false;
@@ -145,8 +150,10 @@ export function mount(main,signal) {
         const previous=queue.find(item=>item.job.id===job.id)?.job;
         return previous?.status!==job.status||previous?.cursor!==job.cursor;
       })) {
+        const finished=updates.some(job=>job.status==='complete'&&queue.find(item=>item.job.id===job.id)?.job.status!=='complete');
         for (const job of updates) updateJob(job);
         draw();
+        if (finished) refreshCoverage();
       }
     } catch (err) { error(err.message); }
     finally { polling=false; }
