@@ -6,7 +6,7 @@
 import * as XLSX from 'xlsx';
 import {csvRows} from '../review-20261112/test-source/lib/importer.mjs';
 
-export const AFFILIATE_PLATFORMS={Shopee:'Shopee Affiliate',TikTok:'TikTok Affiliate'};
+export const AFFILIATE_PLATFORMS={Shopee:'Shopee Affiliate',TikTok:'TikTok Affiliate',TikTokCreators:'TikTok Creators'};
 const text=v=>String(v??'').normalize('NFKC').trim();
 const cents=v=>{
   const value=text(v).replace(/[฿,\s]/g,'');
@@ -51,29 +51,58 @@ function shopeeRows(bytes) {
     warnings:['ช่วงวันที่ของไฟล์นี้ใช้วันสั่งซื้อแรกและวันสุดท้ายที่มีในไฟล์ เพราะไฟล์ Shopee ไม่ได้ระบุช่วงที่เลือกตอนดาวน์โหลด']};
 }
 
-const TIKTOK_FIELDS={gmvCents:'GMV จากครีเอเตอร์',units:'สินค้าที่ขายได้จากครีเอเตอร์',refundCents:'การคืนเงิน',
-  videos:'วิดีโอ',lives:'ไลฟ์สตรีม',creators:'ครีเอเตอร์ที่ร่วมงาน',commissionCents:'ค่าคอมมิชชั่นโดยประมาณ',
-  samples:'ตัวอย่างสินค้าที่จัดส่งแล้ว',ctor:'CTOR'};
-function tiktokSummary(bytes,filename) {
-  const period=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(filename);
+// TikTok Affiliate "Transaction Analysis" exports. Money is in cents, rates are fractions.
+const TIKTOK_FIELDS={gmvCents:'GMV จากครีเอเตอร์',liveGmvCents:'GMV ที่มาจาก LIVE ของครีเอเตอร์',videoGmvCents:'GMV ที่มาจากวิดีโอของแอฟฟิลิเอต',
+  cardGmvCents:'GMV จากการ์ดสินค้าแอฟฟิลิเอตที่มีการระบุแหล่งที่มา',refundCents:'การคืนเงิน',orders:'คำสั่งซื้อที่ระบุแหล่งที่มา',
+  units:'สินค้าที่ขายได้จากครีเอเตอร์',refundUnits:'รายการที่มีการคืนเงิน',aovCents:'AOV',ctor:'CTOR',ctr:'CTR',
+  lives:'ไลฟ์สตรีม',videos:'วิดีโอ',sampleContent:'เนื้อหาจากสินค้าตัวอย่างทั้งหมด',samples:'ตัวอย่างสินค้าที่จัดส่งแล้ว',
+  impressions:'ยอดการแสดงผลสินค้า',videoViews:'ยอดการดูวิดีโอ',creators:'ครีเอเตอร์ที่ร่วมงาน',commissionCents:'ค่าคอมมิชชั่นโดยประมาณ',
+  dailyCustomers:'ลูกค้าเฉลี่ยรายวัน',dailyUnits:'สินค้าที่ขายได้เฉลี่ยรายวัน',dailyPostingCreators:'ครีเอเตอร์ที่โพสต์เนื้อหาเฉลี่ยรายวัน',
+  dailySellingCreators:'ครีเอเตอร์ที่มียอดขายเฉลี่ยรายวัน',dailyCollabProducts:'สินค้าที่อยู่ในการร่วมงานเฉลี่ยรายวัน',
+  dailyShowcaseProducts:'จำนวนสินค้าเฉลี่ยรายวันที่เพิ่มไปยังโชว์เคส'};
+const CREATOR_NAME='ชื่อครีเอเตอร์';
+function tiktokValue(key,v){
+  const raw=text(v);
+  if(raw===''||raw==='-') return null;
+  if(key.endsWith('Cents')) return cents(raw);
+  const n=Number(raw.replace(/[,%]/g,''));
+  if(!Number.isFinite(n)) return null;
+  return key==='ctr'||key==='ctor'?n/100:n;
+}
+function tiktokRecord(head,row){
+  const record={};
+  for(const [key,label] of Object.entries(TIKTOK_FIELDS)){
+    const i=head.indexOf(text(label));
+    if(i>=0) record[key]=tiktokValue(key,row[i]);
+  }
+  return record;
+}
+function tiktokAffiliate(bytes,filename) {
   let book;
-  try { book=XLSX.read(bytes,{type:'array',sheetRows:12}); } catch { return null; }
+  try { book=XLSX.read(bytes,{type:'array',sheetRows:20005}); } catch { return null; }
   const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,raw:false,defval:null});
   const head=rows[0]?.map(text)??[];
-  if(!head.includes(TIKTOK_FIELDS.gmvCents)||!head.includes(TIKTOK_FIELDS.commissionCents)) return null;
+  if(!head.includes(text(TIKTOK_FIELDS.gmvCents))||!head.includes(text(TIKTOK_FIELDS.commissionCents))) return null;
+  const period=/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/.exec(filename);
   if(!period) throw new Error('ชื่อไฟล์ Affiliate TikTok ต้องมีช่วงวันที่แบบเดิม เช่น _20261201-20261214 กรุณาใช้ไฟล์ต้นฉบับที่ไม่เปลี่ยนชื่อ');
-  const values=rows.slice(1).find(row=>/^฿?[\d,.]+$/.test(text(row?.[head.indexOf(TIKTOK_FIELDS.gmvCents)])));
-  if(!values) throw new Error('ไม่พบแถวตัวเลขในไฟล์ Affiliate TikTok');
-  const get=name=>values[head.indexOf(name)];
-  const count=v=>{const n=Number(text(v).replace(/,/g,''));return Number.isFinite(n)?n:null;};
-  const totals={gmvCents:cents(get(TIKTOK_FIELDS.gmvCents)),refundCents:cents(get(TIKTOK_FIELDS.refundCents)),
-    commissionCents:cents(get(TIKTOK_FIELDS.commissionCents)),units:count(get(TIKTOK_FIELDS.units)),
-    videos:count(get(TIKTOK_FIELDS.videos)),lives:count(get(TIKTOK_FIELDS.lives)),creators:count(get(TIKTOK_FIELDS.creators)),
-    samples:count(get(TIKTOK_FIELDS.samples)),ctor:text(get(TIKTOK_FIELDS.ctor))||null};
   const from=`${period[1]}-${period[2]}-${period[3]}`,to=`${period[4]}-${period[5]}-${period[6]}`;
   if(from>to) throw new Error('ช่วงวันที่ในชื่อไฟล์ Affiliate TikTok ไม่ถูกต้อง');
+  const gmvAt=head.indexOf(text(TIKTOK_FIELDS.gmvCents));
+  const isValues=row=>/^฿?-?[\d,.]+$/.test(text(row?.[gmvAt]));
+  const nameAt=head.indexOf(text(CREATOR_NAME));
+  if(nameAt>=0){
+    if(rows.length>20002) throw new Error('ไฟล์รายชื่อครีเอเตอร์เกิน 20,000 แถว กรุณาแยกช่วงวันที่');
+    const creators=rows.slice(1).filter(row=>text(row?.[nameAt])&&isValues(row)).map(row=>({creator:text(row[nameAt]),...tiktokRecord(head,row)}));
+    if(!creators.length) throw new Error('ไม่พบรายชื่อครีเอเตอร์ในไฟล์');
+    return {platform:AFFILIATE_PLATFORMS.TikTokCreators,from,to,basis:'TikTok Affiliate Creator List',
+      summary:{gmvCents:creators.reduce((sum,row)=>sum+(row.gmvCents??0),0)},products:[],creators,
+      warnings:['GMV ของ TikTok ยังไม่หักยอดยกเลิกหรือคืนเงิน และนับตามระบบ TikTok']};
+  }
+  const values=rows.slice(1).find(isValues);
+  if(!values) throw new Error('ไม่พบแถวตัวเลขในไฟล์ Affiliate TikTok');
+  const totals=tiktokRecord(head,values);
   return {platform:AFFILIATE_PLATFORMS.TikTok,from,to,basis:'TikTok Affiliate Transaction Analysis',
-    summary:{gmvCents:totals.gmvCents},products:[],totals,
+    summary:{gmvCents:totals.gmvCents??0},products:[],totals,
     warnings:['ไฟล์นี้มีแต่ยอดรวมของทั้งช่วง ไม่แยกรายครีเอเตอร์ GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน']};
 }
 
@@ -81,7 +110,7 @@ function tiktokSummary(bytes,filename) {
 export function parseAffiliate(bytes,filename) {
   const buffer=new Uint8Array(bytes);
   if(/\.csv$/i.test(filename)) return shopeeRows(buffer);
-  if(/\.xlsx$/i.test(filename)) return tiktokSummary(buffer,filename);
+  if(/\.xlsx$/i.test(filename)) return tiktokAffiliate(buffer,filename);
   return null;
 }
 export function looksLikeAffiliateCsv(bytes,filename) {
@@ -127,4 +156,26 @@ export function tiktokAffiliateSummary(db,{from,to}) {
   const files=db.prepare(`SELECT i.report,p.date_from,p.date_to FROM marketing_periods p JOIN marketing_imports i USING(id)
     WHERE p.platform=? AND p.date_from<=? AND p.date_to>=? ORDER BY p.date_from`).all(AFFILIATE_PLATFORMS.TikTok,to,from);
   return files.map(file=>({from:file.date_from,to:file.date_to,inside:file.date_from>=from&&file.date_to<=to,...JSON.parse(file.report).totals}));
+}
+
+const ADDITIVE=['gmvCents','liveGmvCents','videoGmvCents','cardGmvCents','refundCents','orders','units','refundUnits','lives','videos',
+  'sampleContent','samples','impressions','videoViews','commissionCents'];
+// TikTok creators for a date range. Files whose whole period sits inside the range are added together;
+// when none fits, the file that overlaps the range most recently is shown with its own period.
+export function tiktokCreatorList(db,{from,to}) {
+  const files=db.prepare(`SELECT i.report,p.date_from,p.date_to FROM marketing_periods p JOIN marketing_imports i USING(id)
+    WHERE p.platform=? AND p.date_from<=? AND p.date_to>=? ORDER BY p.date_from`).all(AFFILIATE_PLATFORMS.TikTokCreators,to,from);
+  if(!files.length) return null;
+  const inside=files.filter(f=>f.date_from>=from&&f.date_to<=to);
+  const used=inside.length?inside:[files.at(-1)];
+  const creators=new Map();
+  for(const file of used) for(const row of JSON.parse(file.report).creators??[]){
+    const sum=creators.get(row.creator)??{creator:row.creator,clicks:0};
+    for(const key of ADDITIVE) sum[key]=(sum[key]??0)+(row[key]??0);
+    sum.clicks+=row.ctr!=null&&row.impressions?row.ctr*row.impressions:0;
+    creators.set(row.creator,sum);
+  }
+  const rows=[...creators.values()].map(({clicks,...row})=>({...row,clicks:Math.round(clicks),
+    ctr:row.impressions>0?clicks/row.impressions:null,ctor:clicks>0?row.orders/clicks:null}));
+  return {inside:inside.length>0,files:used.map(f=>({from:f.date_from,to:f.date_to})),rows};
 }

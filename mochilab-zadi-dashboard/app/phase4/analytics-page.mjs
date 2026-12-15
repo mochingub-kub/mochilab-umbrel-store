@@ -37,11 +37,12 @@ async function drawCreators(root,period,signal){
       '<p class="trend-note">ไม่มีออเดอร์ TikTok ในช่วงนี้</p>';
     const notes=[
       'ยอดขายนับเฉพาะออเดอร์ที่มียอดและไม่ถูกยกเลิก · ตัวอย่างฟรี = ออเดอร์ ฿0 (ส่งตัวอย่างให้ครีเอเตอร์)',
-      unknown?'ไม่ทราบที่มา = ออเดอร์ที่มาจาก ZORT หรือไฟล์ที่ไม่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':''
+      unknown?'ไม่ทราบที่มา = ออเดอร์ที่ยังไม่มีไฟล์คำสั่งซื้อ TikTok ที่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':''
     ].filter(Boolean);
     panel.innerHTML=`<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2>
       <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>
       ${body}${notes.map(note=>`<p class="meta creator-note">${note}</p>`).join('')}${affiliateTotals(data.affiliate??[])}`;
+    if(data.creatorList) drawCreatorList(panel,data.creatorList);
   }catch(error){
     if(!signal.aborted&&id===creatorRequest) panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
   }
@@ -49,17 +50,90 @@ async function drawCreators(root,period,signal){
 
 const dateRange=(from,to)=>from===to?thaiDate(from):`${thaiDate(from)} – ${thaiDate(to)}`;
 const stat=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+const count=value=>value==null?'—':creatorCount.format(value);
+const baht=valueCents=>valueCents==null?'—':creatorMoney.format(valueCents/100);
+const rate=value=>value==null?'—':(typeof value==='number'?Math.round(value*10000)/100+'%':escapeHtml(value));
 // Shop totals from the TikTok Affiliate summary file. It has no per-creator rows.
 function affiliateTotals(files){
   if(!files.length) return '';
   return files.map(file=>`<div class="affiliate-totals"><h3>ภาพรวม Affiliate จาก TikTok · ${dateRange(file.from,file.to)}</h3>
-    <dl class="file-metrics">${stat('GMV จากครีเอเตอร์',creatorMoney.format(file.gmvCents/100))}
-    ${stat('ค่าคอมมิชชั่นโดยประมาณ',creatorMoney.format(file.commissionCents/100))}
-    ${stat('ตัวอย่างสินค้าที่จัดส่งแล้ว',file.samples==null?'—':creatorCount.format(file.samples))}
-    ${stat('วิดีโอ',file.videos==null?'—':creatorCount.format(file.videos))}
-    ${stat('ไลฟ์สตรีม',file.lives==null?'—':creatorCount.format(file.lives))}
-    ${stat('ครีเอเตอร์ที่ร่วมงาน',file.creators==null?'—':creatorCount.format(file.creators))}</dl>
+    <dl class="file-metrics">${stat('GMV จากครีเอเตอร์',baht(file.gmvCents))}
+    ${stat('การคืนเงิน',baht(file.refundCents))}
+    ${stat('ค่าคอมมิชชั่นโดยประมาณ',baht(file.commissionCents))}
+    ${stat('AOV',baht(file.aovCents))}
+    ${stat('CTR',rate(file.ctr))}
+    ${stat('CTOR',rate(file.ctor))}
+    ${stat('วิดีโอ',count(file.videos))}
+    ${stat('ไลฟ์สตรีม',count(file.lives))}
+    ${stat('ครีเอเตอร์ที่ร่วมงาน',count(file.creators))}
+    ${stat('ตัวอย่างสินค้าที่จัดส่งแล้ว',count(file.samples))}
+    ${stat('เนื้อหาจากสินค้าตัวอย่างทั้งหมด',count(file.sampleContent))}
+    ${stat('ครีเอเตอร์ที่โพสต์เนื้อหาเฉลี่ยรายวัน',count(file.dailyPostingCreators))}
+    ${stat('ครีเอเตอร์ที่มียอดขายเฉลี่ยรายวัน',count(file.dailySellingCreators))}
+    ${stat('ลูกค้าเฉลี่ยรายวัน',count(file.dailyCustomers))}</dl>
     <p class="meta creator-note">${file.inside?'':'ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์ · '}GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน และนับตามระบบ TikTok จึงอาจไม่ตรงกับตารางด้านบน</p></div>`).join('');
+}
+
+const creatorViews={
+  active:{label:'มีความเคลื่อนไหว',test:r=>r.impressions>0||r.videos>0||r.lives>0||r.orders>0||r.samples>0||r.sampleContent>0},
+  sales:{label:'มียอดขาย',test:r=>r.orders>0||r.gmvCents>0},
+  reach:{label:'คนเห็นเยอะ ยังไม่มียอด',test:r=>r.impressions>=1000&&!(r.orders>0)},
+  samples:{label:'ได้ตัวอย่างฟรี',test:r=>r.samples>0},
+  content:{label:'มีคอนเทนต์จากตัวอย่าง',test:r=>r.sampleContent>0},
+  all:{label:'ทั้งหมด',test:()=>true}};
+const creatorSorts={gmvCents:'ยอดขาย',videoViews:'ยอดดูวิดีโอ',impressions:'ยอดการแสดงผลสินค้า',ctr:'CTR',sampleContent:'คอนเทนต์จากตัวอย่าง',videos:'จำนวนวิดีโอ'};
+// Every creator in the TikTok Affiliate creator list, with filters, sort and search in the browser.
+function drawCreatorList(after,list){
+  const section=document.createElement('section');
+  section.className='panel detail-panel creator-panel creator-list';
+  after.after(section);
+  const rows=list.rows;
+  const sum=key=>rows.reduce((total,row)=>total+(row[key]??0),0);
+  let view='active',sort='gmvCents',query='',shown=25;
+  const tiles=`<dl class="file-metrics creator-tiles">
+    ${stat('ครีเอเตอร์ในไฟล์',count(rows.length))}
+    ${stat('มีคนเห็นสินค้า',count(rows.filter(r=>r.impressions>0).length))}
+    ${stat('ลงคลิปหรือไลฟ์',count(rows.filter(r=>r.videos>0||r.lives>0).length))}
+    ${stat('มียอดขาย',count(rows.filter(creatorViews.sales.test).length))}
+    ${stat('ยอดการแสดงผลสินค้า',count(sum('impressions')))}
+    ${stat('ยอดดูวิดีโอ',count(sum('videoViews')))}
+    ${stat('GMV จาก LIVE',baht(sum('liveGmvCents')))}
+    ${stat('GMV จากวิดีโอ',baht(sum('videoGmvCents')))}
+    ${stat('GMV จากการ์ดสินค้า',baht(sum('cardGmvCents')))}</dl>`;
+  function table(){
+    const q=query.trim().toLowerCase();
+    const picked=rows.filter(creatorViews[view].test).filter(r=>!q||r.creator.toLowerCase().includes(q))
+      .sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||(b.impressions??0)-(a.impressions??0));
+    const body=picked.slice(0,shown).map(r=>`<tr><th scope="row"><span translate="no">@${escapeHtml(r.creator)}</span></th>
+      <td>${r.gmvCents?baht(r.gmvCents):'<span class="meta">—</span>'}</td><td>${count(r.orders)}</td><td>${r.refundCents?baht(r.refundCents):'<span class="meta">—</span>'}</td>
+      <td>${count(r.impressions)}</td><td>${count(r.videoViews)}</td><td>${r.impressions>0?rate(r.ctr):'<span class="meta">—</span>'}</td>
+      <td>${count(r.videos)} / ${count(r.lives)}</td><td>${count(r.samples)} / ${count(r.sampleContent)}</td><td>${r.commissionCents?baht(r.commissionCents):'<span class="meta">—</span>'}</td></tr>`).join('');
+    return `<p class="meta"><span>แสดง</span> ${count(Math.min(shown,picked.length))} / ${count(picked.length)}</p>
+      ${picked.length?`<div class="table-wrap creator-list-table"><table aria-label="ครีเอเตอร์ TikTok"><thead><tr><th scope="col">ครีเอเตอร์</th><th scope="col">ยอดขาย</th><th scope="col">ออเดอร์</th>
+      <th scope="col">การคืนเงิน</th><th scope="col">ยอดการแสดงผลสินค้า</th><th scope="col">ยอดดูวิดีโอ</th><th scope="col">CTR</th><th scope="col">วิดีโอ / ไลฟ์</th>
+      <th scope="col">ตัวอย่างที่ส่ง / คอนเทนต์</th><th scope="col">ค่าคอมมิชชั่นโดยประมาณ</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="trend-note">ไม่มีครีเอเตอร์ตามตัวกรองนี้</p>'}
+      ${picked.length>shown?'<button class="plain" type="button" data-creator-more>แสดงเพิ่ม</button>':''}`;
+  }
+  function draw(){
+    section.innerHTML=`<h2>ครีเอเตอร์ Affiliate TikTok · ${list.files.map(f=>dateRange(f.from,f.to)).join(', ')}</h2>
+      ${list.inside?'':'<p class="notice">ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์</p>'}
+      ${tiles}
+      <div class="creator-controls"><div class="creator-chips" role="group" aria-label="ตัวกรองครีเอเตอร์">${Object.entries(creatorViews).map(([key,item])=>
+        `<button type="button" class="chip${key===view?' active':''}" aria-pressed="${key===view}" data-creator-view="${key}">${item.label} <span class="meta">${count(rows.filter(item.test).length)}</span></button>`).join('')}</div>
+      <label>เรียงตาม <select data-creator-sort>${Object.entries(creatorSorts).map(([key,label])=>`<option value="${key}"${key===sort?' selected':''}>${label}</option>`).join('')}</select></label>
+      <label>ค้นหา <input type="search" data-creator-search value="${escapeHtml(query)}" placeholder="ชื่อครีเอเตอร์"></label></div>
+      <div data-creator-table>${table()}</div>
+      <p class="meta creator-note">ข้อมูลจากไฟล์รายชื่อครีเอเตอร์ของ TikTok · ยอดดูวิดีโอนับรวมคลิปเก่าที่ยังมีคนดูในช่วงนี้ · CTR = คลิกลิงก์สินค้า / ยอดการแสดงผลสินค้า · GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน</p>`;
+  }
+  const redrawTable=()=>{section.querySelector('[data-creator-table]').innerHTML=table();};
+  section.addEventListener('click',event=>{
+    const chip=event.target.closest('[data-creator-view]');
+    if(chip){view=chip.dataset.creatorView;shown=25;draw();return;}
+    if(event.target.closest('[data-creator-more]')){shown+=50;redrawTable();}
+  });
+  section.addEventListener('change',event=>{if(event.target.matches('[data-creator-sort]')){sort=event.target.value;shown=25;redrawTable();}});
+  section.addEventListener('input',event=>{if(event.target.matches('[data-creator-search]')){query=event.target.value;shown=25;redrawTable();}});
+  draw();
 }
 
 let affiliateRequest=0;

@@ -1106,3 +1106,15 @@ main :is(.section-tabs a[aria-current],.detail-tabs button[aria-pressed=true],.t
 .affiliate-totals .file-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:0}
 .affiliate-totals dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
 .affiliate-totals dt{font-size:13px;color:var(--secondary)}
+.creator-list .creator-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 16px;margin:8px 0 16px}
+.creator-list .creator-tiles dt{font-size:13px;color:var(--secondary)}
+.creator-list .creator-tiles dd{margin:2px 0 0;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.creator-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:8px}
+.creator-controls label{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.creator-controls select,.creator-controls input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.creator-chips{display:flex;flex-wrap:wrap;gap:6px}
+.creator-chips .chip{font:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer}
+.creator-chips .chip.active{background:#18181b;border-color:#18181b;color:#fff}
+.creator-chips .chip.active .meta{color:#d4d4d8}
+.creator-list .creator-list-table :is(th,td):nth-child(2){text-align:end}
+.creator-list [data-creator-more]{margin-top:8px}
