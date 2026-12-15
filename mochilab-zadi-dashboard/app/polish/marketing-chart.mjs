@@ -29,7 +29,7 @@ function plot(points,traffic,interval,{mobile=false}={}){
   const y=(n,scale)=>bottom-n/scale.ceiling*(bottom-top);
   const text=(x,y,label,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(label)}</text>`;
   const keys=[...traffic,'orders'];
-  const description=point=>point.label+' · '+keys.map(key=>metricNames[key]+' '+value(point[key])).join(' · ');
+  const tip=point=>[point.label+(point.partial?' *':''),...keys.map(key=>metricNames[key]+'\t'+value(point[key]))].join('\n');
   const bars=points.map((point,i)=>{
     if(point.orders==null) return '';
     const barWidth=Math.min(34,step*.62),barTop=y(point.orders,ordersScale);
@@ -55,7 +55,8 @@ function plot(points,traffic,interval,{mobile=false}={}){
     ${ordersScale.ticks.map(tick=>text(right+7,y(tick,ordersScale)+4,compact.format(tick),'start')).join('')}
     ${bars}${lines}
     ${points.map((point,i)=>`${i%stride===0?text(x(i),bottom+21,point.label+(point.partial?'*':'')):''}
-      <rect x="${x(i)-step/2}" y="${top}" width="${step}" height="${bottom-top}" fill="transparent"><title>${esc(description(point))}</title></rect>`).join('')}
+      <rect class="traffic-hit" x="${x(i)-step/2}" y="${top}" width="${step}" height="${bottom-top}" fill="transparent" data-x="${x(i)}" data-tip="${esc(tip(point))}"/>`).join('')}
+    <path class="traffic-guide" d="M0 ${top}V${bottom}" hidden/>
   </svg>`;
 }
 
@@ -91,4 +92,61 @@ export function marketingTrafficChart(data,metric='all'){
   ].filter(Boolean).join(' · '):points.some(point=>point.partial)?'* ไฟล์มีข้อมูลไม่ครบเดือน':'';
   return panel(plot(points,selected,interval)+(daily?plot(points,selected,interval,{mobile:true}):'')+legend+
     (note?`<p class="meta traffic-coverage">${esc(note)}</p>`:'')+details,picker);
+}
+
+// Hover and touch tooltip for the traffic charts. The SVG <title> tooltip was slow and did not show in every browser.
+export function installTrafficTooltips(root){
+  for(const svg of root.querySelectorAll('.marketing-traffic-chart')){
+    const panel=svg.closest('.marketing-traffic');
+    if(!panel) continue;
+    panel.style.position='relative';
+    let tooltip=panel.querySelector('.traffic-tooltip');
+    if(!tooltip){
+      tooltip=document.createElement('div');
+      tooltip.className='traffic-tooltip';
+      tooltip.setAttribute('role','status');
+      tooltip.hidden=true;
+      panel.append(tooltip);
+    }
+    const guide=svg.querySelector('.traffic-guide');
+    let active=null;
+    const show=hit=>{
+      if(hit===active) return;
+      active=hit;
+      const [title,...rows]=hit.dataset.tip.split('\n');
+      tooltip.replaceChildren();
+      const head=document.createElement('strong');
+      head.textContent=title;
+      tooltip.append(head);
+      for(const row of rows){
+        const [name,amount]=row.split('\t');
+        const line=document.createElement('span');
+        const label=document.createElement('span');
+        label.textContent=name;
+        const number=document.createElement('b');
+        number.textContent=amount;
+        line.append(label,number);
+        tooltip.append(line);
+      }
+      tooltip.hidden=false;
+      guide.setAttribute('d',`M${hit.dataset.x} ${hit.getAttribute('y')}V${Number(hit.getAttribute('y'))+Number(hit.getAttribute('height'))}`);
+      guide.hidden=false;
+      const box=hit.getBoundingClientRect(),frame=panel.getBoundingClientRect(),chart=svg.getBoundingClientRect();
+      const center=box.left+box.width/2-frame.left;
+      const width=tooltip.offsetWidth;
+      const left=Math.min(Math.max(8,center+12),frame.width-width-8);
+      tooltip.style.left=(center+12+width>frame.width-8?Math.max(8,center-12-width):left)+'px';
+      tooltip.style.top=(chart.top-frame.top+chart.height*.12)+'px';
+    };
+    const hide=()=>{active=null;tooltip.hidden=true;guide.hidden=true;};
+    svg.addEventListener('pointermove',event=>{
+      const hit=event.target.closest?.('.traffic-hit');
+      if(hit) show(hit);
+    });
+    svg.addEventListener('pointerdown',event=>{
+      const hit=event.target.closest?.('.traffic-hit');
+      if(hit) show(hit);
+    });
+    svg.addEventListener('pointerleave',hide);
+  }
 }

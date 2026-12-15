@@ -1,3 +1,4 @@
+import {creatorReport,indexAttribution} from './attribution.mjs';
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
 import {campaignCalendar,campaignCatalog,campaignDetail,saveCampaign,archiveCampaign} from './campaigns.mjs';
@@ -73,6 +74,10 @@ export function analyticsRoute(db,marketing,store) {
       if(req.method==='GET'&&url.pathname==='/api/product-detail') return json(res,200,readSnapshot(db,()=>productDetail(db,url)));
       if(req.method==='GET'&&url.pathname==='/api/overview-context') return json(res,200,readSnapshot(db,()=>overviewContext(db,url)));
       if(url.pathname==='/api/compare'&&req.method==='GET') return json(res,200,readSnapshot(db,()=>compareSales(db,url)));
+      if(url.pathname==='/api/tiktok-creators'&&req.method==='GET'){
+        indexAttribution(db);
+        return json(res,200,readSnapshot(db,()=>creatorReport(db,url)));
+      }
       if (pages.includes(page)&&url.pathname==='/api/'+page&&req.method==='GET') {
         const data=readSnapshot(db,()=>{
           if(page!=='marketing') return (page==='products'?productsReport:channelsReport)(db,salesPeriod(db,url));

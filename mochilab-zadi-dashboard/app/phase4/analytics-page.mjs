@@ -1,4 +1,5 @@
 import {drawContribution} from '/polish/trends.mjs';
+import {installTrafficTooltips} from '/polish/marketing-chart.mjs';
 import {categoryLabel} from '/polish/categories.mjs';
 import {mountProductDetail} from './product-page.mjs';
 import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
@@ -6,6 +7,44 @@ import {request} from '/polish/api-client.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 
 const categoryColors={skincare:'#c2410c',makeup:'#0f766e',perfume:'#6d28d9',free_gift:'#1d4ed8'};
+
+const creatorMoney=new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',maximumFractionDigits:0});
+const creatorCount=new Intl.NumberFormat('th-TH');
+const viaNames={'Product cards':'การ์ดสินค้า',LIVE:'LIVE',Videos:'วิดีโอ',Showcase:'Showcase',Other:'อื่น ๆ'};
+const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let creatorRequest=0;
+// TikTok sales by order source and creator (KOL/KOC), from the TikTok order export.
+async function drawCreators(root,period,signal){
+  const id=++creatorRequest;
+  const panel=document.createElement('section');
+  panel.className='panel detail-panel creator-panel';
+  panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="meta">กำลังโหลด</p>';
+  (root.querySelector('.marketing-breakdown')??root).before(panel);
+  try{
+    const data=await request('/api/tiktok-creators?'+new URLSearchParams({from:period.from,to:period.to}));
+    if(signal.aborted||id!==creatorRequest) return;
+    const {rows,totals}=data;
+    const unknown=rows.find(row=>row.via===null);
+    const known=rows.filter(row=>row.via!==null);
+    const share=cents=>totals.salesCents>0?Math.round(cents/totals.salesCents*1000)/10+'%':'—';
+    const body=rows.length?`<div class="table-wrap"><table aria-label="ยอดขาย TikTok ตามที่มาและครีเอเตอร์"><thead><tr>
+      <th scope="col">ที่มา</th><th scope="col">ครีเอเตอร์</th><th scope="col">ออเดอร์</th><th scope="col">จำนวนชิ้น</th><th scope="col">ยอดขาย</th><th scope="col">สัดส่วนยอด</th><th scope="col">ตัวอย่างฟรี</th></tr></thead>
+      <tbody>${[...known,...(unknown?[unknown]:[])].map(row=>`<tr${row.via===null?' class="creator-unknown"':''}><th scope="row">${row.via===null?'ไม่ทราบที่มา':escapeHtml(viaNames[row.via]??row.via)}</th>
+        <td>${row.creator?`<span translate="no">@${escapeHtml(row.creator)}</span>`:'<span class="meta">—</span>'}</td>
+        <td>${creatorCount.format(row.orders)}</td><td>${creatorCount.format(row.units)}</td><td>${creatorMoney.format(row.salesCents/100)}</td>
+        <td>${share(row.salesCents)}</td><td>${row.samples?creatorCount.format(row.samples):'<span class="meta">—</span>'}</td></tr>`).join('')}</tbody></table></div>`:
+      '<p class="trend-note">ไม่มีออเดอร์ TikTok ในช่วงนี้</p>';
+    const notes=[
+      'ยอดขายนับเฉพาะออเดอร์ที่มียอดและไม่ถูกยกเลิก · ตัวอย่างฟรี = ออเดอร์ ฿0 (ส่งตัวอย่างให้ครีเอเตอร์)',
+      unknown?'ไม่ทราบที่มา = ออเดอร์ที่มาจาก ZORT หรือไฟล์ที่ไม่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':''
+    ].filter(Boolean);
+    panel.innerHTML=`<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2>
+      <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>
+      ${body}${notes.map(note=>`<p class="meta creator-note">${note}</p>`).join('')}`;
+  }catch(error){
+    if(!signal.aborted&&id===creatorRequest) panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
+  }
+}
 
 export function mount(main,signal) {
 
@@ -30,6 +69,8 @@ export function mount(main,signal) {
     const openDetails=['.traffic-values','[data-marketing-notes]'].filter(selector=>root.querySelector(selector)?.open);
     const settingsAvailable=true;
     root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,chartMetric);
+    installTrafficTooltips(root);
+    if(page==='marketing'&&data.period?.platform==='TikTok') drawCreators(root,data.period,signal);
     const category=root.querySelector('[data-category-contribution]');
     if(category){
       const groups=data.categoryRollups.filter(row=>row.salesCents!==0).map(row=>({...row,channel:row.category}));

@@ -37,6 +37,7 @@ export function normalizeRecords(records,source){
   const line={sourceRow:i+1,kind:z?text(r['ประเภท']):'ขายออก',date:dateKey(rawDate),channel,orderId:text(id),status:text(r[z?'สถานะรายการ':s?'สถานะการสั่งซื้อ':'Order Status']),sku:text(r[z?'รหัสสินค้า':s?'เลขอ้างอิง SKU (SKU Reference No.)':'Seller SKU']),product:text(r[z?'ชื่อสินค้า':s?'ชื่อสินค้า':'Product Name'])+(text(r[s?'ชื่อตัวเลือก':'Variation'])?' · '+text(r[s?'ชื่อตัวเลือก':'Variation']):''),qty,returned,valueCents:cents(r[z?'ราคารวม':s?'ราคาขายสุทธิ':'SKU Subtotal After Discount']),orderValueCents:cents(r[z?'มูลค่า':s?'จำนวนเงินทั้งหมด':'Order Amount']),reference:z?text(r['อ้างอิง']):'',note:z?text(r['หมายเหตุ']):'',category:z?text(r['หมวดหมู่']):''};
   if(source==='tiktok')line.valueCents+=cents(r['SKU Platform Discount']);if(!Number.isSafeInteger(line.valueCents))throw new Error('มูลค่าเกินขอบเขตที่คำนวณได้');line.orderValuePresent=!!text(r[z?'มูลค่า':s?'จำนวนเงินทั้งหมด':'Order Amount'])&&text(r[z?'มูลค่า':s?'จำนวนเงินทั้งหมด':'Order Amount'])!=='-';
   if(!z){line.refundCents=refundCents;line.returnStatus=returnStatus;if(returnReview)line.returnReview=true;}
+  if(source==='tiktok'){const via=text(r['Order Channel']),creator=text(r['Creator Handle']);if(via)line.orderChannel=via;if(creator)line.creator=creator;}
   if(z)line.sourceChannel=text(r['ช่องทางการขาย'])||channel;
   if(!line.sku&&qty>0)throw new Error('ไม่มีรหัส SKU');if(!line.status)throw new Error('ไม่มีสถานะออเดอร์');
   if(line.valueCents<0||line.orderValueCents<0)throw new Error('มูลค่าติดลบ ต้องตรวจข้อมูลต้นทาง');
