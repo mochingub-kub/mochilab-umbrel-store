@@ -39,6 +39,8 @@ export function normalizeRecords(records,source){
   if(!z){line.refundCents=refundCents;line.returnStatus=returnStatus;if(returnReview)line.returnReview=true;}
   if(source==='tiktok'){const via=text(r['Order Channel']),creator=text(r['Creator Handle']);if(via)line.orderChannel=via;if(creator)line.creator=creator;}
   if(z)line.sourceChannel=text(r['ช่องทางการขาย'])||channel;
+  // ZORT keeps payment apart from the order status. Older exports have no such column.
+  if(z&&text(r['สถานะการชำระเงิน']))line.paymentStatus=text(r['สถานะการชำระเงิน']);
   if(!line.sku&&qty>0)throw new Error('ไม่มีรหัส SKU');if(!line.status)throw new Error('ไม่มีสถานะออเดอร์');
   if(line.valueCents<0||line.orderValueCents<0)throw new Error('มูลค่าติดลบ ต้องตรวจข้อมูลต้นทาง');
   const key=source+'|'+channel+'|'+line.orderId;let order=orders.get(key);if(!order){order={source,channel,orderId:line.orderId,date:line.date,key,lines:[]};orders.set(key,order);}if(order.date!==line.date||order.lines.some(l=>l.status!==line.status))throw new Error('ออเดอร์เดียวกันมีวันที่หรือสถานะขัดแย้ง');order.lines.push(line);lineCount++;if(repeatedRow)repeatedOrders.set(key,i+1);

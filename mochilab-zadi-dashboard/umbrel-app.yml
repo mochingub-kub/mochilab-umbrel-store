@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.20"
+version: "0.3.21"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  แก้สถานะ Facebook "รอโอน" กลับเป็นนับยอดขาย: ใน ZORT สถานะนี้แปลว่าลูกค้าชำระเงินแล้ว รอโอนสินค้าออกจากคลัง (ยังไม่เรียกขนส่ง)
-  ชิ้นของออเดอร์เหล่านี้แสดงในคอลัมน์ "รอ ZORT ตัดสต็อก" จนกว่า ZORT จะสำเร็จ
+  ออเดอร์ Facebook (และช่องทางที่มาจาก ZORT) นับยอดขายตามช่อง "สถานะการชำระเงิน" ในไฟล์ ZORT: นับเมื่อ "ชำระครบ" หรือ "ชำระเกิน" เท่านั้น
+  ออเดอร์ที่ยังไม่ชำระครบจะขึ้นใน "รายการตรวจสอบ" และเข้ายอดเองเมื่อนำเข้าไฟล์ใหม่ที่ชำระครบแล้ว ไฟล์เก่าที่ไม่มีช่องนี้ยังนับตามสถานะรายการเหมือนเดิม
