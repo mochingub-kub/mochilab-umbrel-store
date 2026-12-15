@@ -1,7 +1,7 @@
 import {rangeSummary,lengthOf} from '../phase1/report.mjs';
 import {EVE_CHANNEL,EVE_NOTE} from '../phase1/eve.mjs';
 import {channelWhere,selectedChannels} from '../phase1/channel-scope.mjs';
-import {salesPeriod} from './sales.mjs';
+import {salesPeriod,skuCategories} from './sales.mjs';
 import {dailySales,moveDay,salesCoverage} from '../phase1/daily-coverage.mjs';
 
 import {fullCalendarMonth} from '../polish/dates.mjs';
@@ -32,11 +32,11 @@ export function salesWindow(db,period) {
     const date=moveDay(from,i);
     return {date,...dailySales(groups.get(date),coverage.get(date))};
   });
-  const {summary,products}=rangeSummary(db,from,to,channel);
+  const {summary,products,channels}=rangeSummary(db,from,to,channel);
   const withoutOrders=!summary.orders;
   const observedDays=groups.size;
   const sourceChannels=Object.fromEntries(observed);
-  return {period,days,observedDays,coveredDays:coverage.size,sourceChannels,series,products,
+  return {period,days,observedDays,coveredDays:coverage.size,sourceChannels,series,products,channels,
     estimate:observed.has(EVE_CHANNEL)?EVE_NOTE:null,
     summary:{salesCents:observedDays?summary.salesCents:null,
       units:observedDays?summary.units:null,orders:rows.some(row=>row.channel!==EVE_CHANNEL)?summary.orders:null,
@@ -87,22 +87,40 @@ export function compareSales(db,url) {
     const a=before.summary[key],b=after.summary[key];
     const diff=a==null||b==null?null:b-a;
     const average=['aovCents','unitsPerOrder'].includes(key);
-    const growth=diff!==null&&a>0&&canCompare&&(average||calendarComparison||before.days===after.days)?diff/a:null;
-    return [key,{a,b,diff,growth}];
+    // Always give the percent when the base is positive. "partial" marks a percent whose two ranges
+    // differ in length or data coverage; the page shows it with a footnote instead of hiding it.
+    const growth=diff!==null&&a>0?diff/a:null;
+    const partial=growth!==null&&!(canCompare&&(average||calendarComparison||before.days===after.days));
+    return [key,{a,b,diff,growth,partial}];
   }));
-  if(calendarMonths||before.days!==after.days&&equivalentCoverage){
+  if(calendarMonths||before.days!==after.days){
     for(const [name,key] of [['salesPerDay','salesCents'],['ordersPerDay','orders']]){
       const a=metrics[key].a==null?null:metrics[key].a/before.days;
       const b=metrics[key].b==null?null:metrics[key].b/after.days;
       const diff=a==null||b==null?null:b-a;
-      metrics[name]={a,b,diff,growth:canCompare&&diff!==null&&a>0?diff/a:null};
+      const growth=diff!==null&&a>0?diff/a:null;
+      metrics[name]={a,b,diff,growth,partial:growth!==null&&!canCompare};
     }
   }
+  const pair=(rowsA,rowsB,keyOf,fields)=>{
+    const map=new Map();
+    for(const [side,rows] of [['a',rowsA],['b',rowsB]]) for(const row of rows){
+      const key=keyOf(row);
+      if(!map.has(key)) map.set(key,{key,a:Object.fromEntries(fields.map(f=>[f,0])),b:Object.fromEntries(fields.map(f=>[f,0]))});
+      for(const f of fields) map.get(key)[side][f]+=row[f]??0;
+    }
+    return [...map.values()].sort((x,y)=>Math.max(y.a.salesCents,y.b.salesCents)-Math.max(x.a.salesCents,x.b.salesCents));
+  };
+  const {category}=skuCategories(db,a.from<b.from?a.from:b.from,a.to>b.to?a.to:b.to,b.channel);
+  const breakdowns={
+    channels:pair(before.channels,after.channels,row=>row.channel,['salesCents','orders','units']),
+    categories:pair(before.products,after.products,row=>category(row.sku)??null,['salesCents','units'])
+  };
   const drivers=before.observedDays&&after.observedDays?
     compareProductSales(before.products,after.products,metrics.salesCents.diff):null;
   const meta=({period,days,observedDays,coveredDays,sourceChannels,estimate})=>({period,days,observedDays,coveredDays,sourceChannels,estimate});
   return {a:meta(before),b:meta(after),equivalentCoverage,calendarMonths,calendarComparison,overlap:a.from<=b.to&&b.from<=a.to,
-    metrics,drivers,days:Array.from({length:Math.max(before.days,after.days)},(_,i)=>({
+    metrics,breakdowns,drivers,days:Array.from({length:Math.max(before.days,after.days)},(_,i)=>({
       dayIndex:i+1,a:before.series[i]??null,b:after.series[i]??null
     }))};
 }

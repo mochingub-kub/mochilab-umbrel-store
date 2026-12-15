@@ -6,14 +6,14 @@ import {presetRange} from '/polish/controls.mjs';
 import {installRange} from '/polish/range-picker.mjs';
 import {drawTrend} from '/polish/trends.mjs';
 import {deltaIndicator} from '/polish/delta.mjs';
-import {money} from '/polish/money.mjs';
+import {money,moneyFormatter} from '/polish/money.mjs';
+import {categoryLabel} from '/polish/categories.mjs';
 import {reportIcon} from '/polish/report-icons.mjs';
 import {esc} from '/phase3/data-view.mjs';
 
 const numeral=new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
 const formatNumber=value=>value==null?'—':numeral.format(value);
 const signed=(value,format)=>value==null?'—':value===0?format(value):(value>0?'+':'−')+format(Math.abs(value));
-const percent=new Intl.NumberFormat('th-TH',{style:'percent',maximumFractionDigits:1});
 const definitions=[
   ['salesCents','ยอดขาย',money],['orders','ออเดอร์',formatNumber],['aovCents','ยอดเฉลี่ยต่อออเดอร์',money],
   ['unitsPerOrder','ชิ้นต่อออเดอร์',formatNumber],['units','ชิ้นที่ขาย',formatNumber],
@@ -27,63 +27,99 @@ const dates=(period,format)=>format.formatRange(date(period.from),date(period.to
 const icons={salesCents:'sales',orders:'orders',aovCents:'average',unitsPerOrder:'rate'};
 const coverage=(label,window)=>`ช่วง ${label} พบข้อมูล ${window.coveredDays}/${window.days} วัน`;
 
+const wholeBaht=moneyFormatter({decimals:0});
+const growthCell=(point,partial)=>point==null?'<span class="meta">—</span>':
+  '<span class="compare-growth">'+deltaIndicator(point)+(partial?'<sup class="compare-star" aria-label="ดูหมายเหตุ">*</sup>':'')+'</span>';
+const ratioOf=(a,b)=>a>0?(b-a)/a:null;
+// Shorter product names for the driver tables: drop promotion tags and the brand prefix.
+// The full name stays in the title attribute.
+const shortName=name=>String(name??'').replace(/^\s*(?:\[[^\]]*\]|\([^)]*\))\s*/g,'').replace(/^\s*(?:\[[^\]]*\]|\([^)]*\))\s*/g,'')
+  .replace(/^zadi\s*&\s*jo\s*/i,'').replace(/^[\s|·:–-]+/,'').trim()||String(name??'');
+const appearsTag=appears=>appears==='b'?'<span class="compare-tag new">ใหม่</span>':appears==='a'?'<span class="compare-tag gone">ไม่มีในช่วง B</span>':'';
+
 function driverTable(title,rows,format) {
-  return `<section class="panel detail-panel"><h2>${title}</h2>
-    ${rows.length?`<div class="table-wrap"><table aria-label="${title}"><thead><tr><th scope="col">สินค้า / SKU</th>
+  return `<section class="panel detail-panel compare-list"><h2>${title}</h2>
+    ${rows.length?`<div class="table-wrap"><table aria-label="${title}"><thead><tr><th scope="col">สินค้า</th>
     <th scope="col">A</th><th scope="col">B</th><th scope="col">ผลต่าง</th></tr></thead><tbody>
-    ${rows.map(row=>`<tr><td>${esc(row.name)} <small class="channel-source-note">${esc(row.sku)}
-    ${row.appears==='both'?'':' · พบเฉพาะช่วง '+row.appears.toUpperCase()}</small></td>
-    <td>${format(row.a)}</td><td>${format(row.b)}</td><td>${signed(row.diff,format)}</td></tr>`).join('')}
+    ${rows.map(row=>`<tr><td class="compare-product" title="${esc(row.name)}"><span class="compare-name" translate="no">${esc(shortName(row.name))}</span>
+    <small class="compare-sku" translate="no">${esc(row.sku)}</small>${appearsTag(row.appears)}</td>
+    <td>${format(row.a)}</td><td>${format(row.b)}</td><td class="${row.diff>0?'compare-up':'compare-down'}">${signed(row.diff,format)}</td></tr>`).join('')}
     </tbody></table></div>`:'<p class="trend-note">ไม่มีสินค้าที่เข้าเงื่อนไข</p>'}</section>`;
 }
 
-function renderDrivers(root,drivers,unitMode){
-  const format=unitMode?formatNumber:money;
-  const {increase,decrease}=unitMode?drivers.units:drivers;
-  root.innerHTML=`<div class="compare-drivers">
-    ${driverTable(unitMode?'จำนวนชิ้นเพิ่ม':'ยอดขายเพิ่ม',increase,format)}
-    ${driverTable(unitMode?'จำนวนชิ้นลด':'ยอดขายลด',decrease,format)}</div>
-    ${!unitMode&&drivers.unmatchedCents?`<p class="shared-scope">ส่วนต่างที่อธิบายด้วย SKU ไม่ได้ ${signed(drivers.unmatchedCents,money)}</p>`:''}`;
+function breakdownTable(title,icon,rows,field,format,label) {
+  const visible=rows.filter(row=>row.a[field]||row.b[field]);
+  const total=side=>visible.reduce((n,row)=>n+row[side][field],0);
+  const max=Math.max(1,...visible.map(row=>Math.max(row.a[field],row.b[field])));
+  return `<section class="panel detail-panel compare-list"><h2>${reportIcon(icon)}${title}</h2>
+    ${visible.length?`<div class="table-wrap"><table aria-label="${title}"><thead><tr><th scope="col">${title.replace('แยกตาม','')}</th>
+    <th scope="col">A</th><th scope="col">B</th><th scope="col">เปลี่ยนแปลง</th></tr></thead><tbody>
+    ${visible.map(row=>`<tr><th scope="row"><span class="compare-name">${esc(label(row.key))}</span>
+      <span class="compare-bars" aria-hidden="true"><i class="a" style="width:${(row.a[field]/max*100).toFixed(1)}%"></i><i class="b" style="width:${(row.b[field]/max*100).toFixed(1)}%"></i></span></th>
+      <td>${format(row.a[field])}</td><td>${format(row.b[field])}</td><td>${growthCell(ratioOf(row.a[field],row.b[field]))}</td></tr>`).join('')}
+    </tbody><tfoot><tr><th scope="row">รวม</th><td>${format(total('a'))}</td><td>${format(total('b'))}</td>
+      <td>${growthCell(ratioOf(total('a'),total('b')))}</td></tr></tfoot></table></div>`:'<p class="trend-note">ไม่มีข้อมูลในสองช่วงนี้</p>'}</section>`;
+}
+
+function renderDrivers(root,data,unitMode){
+  const {drivers,breakdowns}=data;
+  const format=unitMode?formatNumber:wholeBaht;
+  const field=unitMode?'units':'salesCents';
+  const channels=breakdowns?.channels??[];
+  const showChannels=channels.filter(row=>row.a[field]||row.b[field]).length>1;
+  const parts=[];
+  if(breakdowns) parts.push(`<div class="compare-breakdowns${showChannels?'':' single'}">
+    ${showChannels?breakdownTable('แยกตามช่องทาง','share',channels,field,format,key=>channelLabel(key)):''}
+    ${breakdownTable('แยกตามหมวดหมู่','units',breakdowns.categories,field,format,categoryLabel)}</div>`);
+  if(drivers){
+    const {increase,decrease}=unitMode?drivers.units:drivers;
+    parts.push(`<div class="compare-drivers">
+    ${driverTable(unitMode?'สินค้าที่ขายได้มากขึ้น':'สินค้าที่ยอดขายเพิ่ม',increase,format)}
+    ${driverTable(unitMode?'สินค้าที่ขายได้น้อยลง':'สินค้าที่ยอดขายลด',decrease,format)}</div>
+    ${!unitMode&&drivers.unmatchedCents?`<p class="shared-scope">ส่วนต่างที่ระบุสินค้าไม่ได้ ${signed(drivers.unmatchedCents,wholeBaht)}</p>`:''}`);
+  }
+  root.innerHTML=parts.join('');
 }
 
 function render(main,root,data,unitMode){
-  const {a,b,metrics,drivers,equivalentCoverage,calendarMonths,calendarComparison,overlap}=data;
+  const {a,b,metrics,drivers,breakdowns,equivalentCoverage,calendarMonths,calendarComparison,overlap}=data;
   const rows=definitions.filter(([key])=>Object.hasOwn(metrics,key)).map(([key,label,format])=>{
     const point=metrics[key];
-    return {key,label,ratio:point.growth,before:format(point.a),after:format(point.b),diff:signed(point.diff,format),
-      growth:signed(point.growth,v=>percent.format(v))};
+    return {key,label,ratio:point.growth,partial:!!point.partial,before:format(point.a),after:format(point.b),diff:signed(point.diff,format)};
   });
   const sameYear=new Set([a.period.from,a.period.to,b.period.from,b.period.to].map(day=>day.slice(0,4))).size===1;
   const dateFormat=sameYear?shortDate:datedRange;
-  main.querySelector('[data-compare-caption]').textContent=`เทียบ ${dates(b.period,dateFormat)} กับ ${dates(a.period,dateFormat)} · ${b.period.channel==='all'?'ทุกช่องทาง':channelLabel(b.period.channel)}`;
+  const rangeA=dates(a.period,dateFormat),rangeB=dates(b.period,dateFormat);
+  main.querySelector('[data-compare-caption]').textContent=`A ${rangeA} → B ${rangeB} · ${b.period.channel==='all'?'ทุกช่องทาง':channelLabel(b.period.channel)}`;
+  const anyPartial=rows.some(row=>row.partial);
   const notes=[
     coverage('ฐาน A',a),coverage('ที่เทียบ B',b),
     overlap?'สองช่วงมีวันซ้อนกัน':'',
-    !equivalentCoverage?(calendarComparison?'% เทียบยอดตามข้อมูลที่พบ · ช่องทางหรือวันที่มีข้อมูลอาจต่างกัน':
-      'แสดงยอดตามข้อมูลที่พบ งด % เมื่อยืนยันขอบเขตข้อมูลไม่ได้'):'',
     calendarMonths?'ค่าเฉลี่ยต่อวันหารด้วยจำนวนวันปฏิทิน':'',
-    a.days!==b.days&&!calendarComparison?'สองช่วงยาวไม่เท่ากัน งด % ของยอดรวม':'',
     a.estimate||b.estimate?'EVE AND BOY เป็นประมาณการ ค่าเฉลี่ยต่อออเดอร์ใช้เฉพาะออเดอร์จริง':''
   ].filter(Boolean);
+  const partialNote=[a.days!==b.days&&!calendarMonths?`สองช่วงยาวไม่เท่ากัน (A ${a.days} วัน, B ${b.days} วัน) ยอดรวมเทียบกันตรง ๆ ไม่ได้ ให้ดูค่าเฉลี่ยต่อวันประกอบ`:'',
+    !equivalentCoverage&&!calendarComparison?'บางช่องทางมีข้อมูลไม่ครบทุกวัน ใช้ % ดูทิศทางเท่านั้น':''].filter(Boolean).map(text=>'* '+text).join('<br>');
   const info=main.querySelector('[data-compare-info]');
   info.querySelector('span').textContent=notes.join(' · ');
   info.hidden=false;
-  root.innerHTML=`<div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi">
-      <h2>${reportIcon(icons[row.key])}${row.label}</h2><strong class="number">${row.after}</strong>
-      <p class="compare-baseline meta">${row.ratio===null?'':deltaIndicator(row.ratio)}
-        <span class="kpi-baseline">เทียบ ${dates(a.period,dateFormat)} · ${row.before}</span></p></article>`).join('')}</div>
+  const tag=(side,range)=>`<span class="compare-side ${side}">${side.toUpperCase()}</span><span class="compare-range">${range}</span>`;
+  root.innerHTML=`<div class="detail-metrics">${rows.slice(0,4).map(row=>`<article class="panel detail-kpi compare-kpi">
+      <div class="compare-kpi-head"><h2>${reportIcon(icons[row.key])}${row.label}</h2>${growthCell(row.ratio,row.partial)}</div>
+      <dl class="compare-pair"><div class="a"><dt>${tag('a',rangeA)}</dt><dd class="number">${row.before}</dd></div>
+        <div class="b"><dt>${tag('b',rangeB)}</dt><dd><strong class="number">${row.after}</strong></dd></div></dl></article>`).join('')}</div>
     <section class="panel detail-panel" data-trend-chart><h2>${reportIcon('trend')}เทียบตามลำดับวัน</h2><div class="trend-body"></div></section>
     <section class="panel detail-panel"><h2>${reportIcon('table')}รายละเอียดตัวชี้วัด</h2>
       <div class="table-wrap"><table aria-label="รายละเอียดตัวชี้วัด"><thead><tr>
-      ${['ตัวชี้วัด','ช่วงฐาน A','ช่วงที่เทียบ B','ผลต่าง','เปลี่ยนแปลง'].map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(row=>`<tr><th scope="row">${row.label}</th><td>${row.before}</td><td>${row.after}</td><td>${row.diff}</td><td>${row.growth}</td></tr>`).join('')}</tbody>
-      </table></div></section>
-    ${drivers?`<div class="driver-title"><h2>${reportIcon('rate')}สินค้าที่ทำให้ยอดเปลี่ยน</h2>
-      <div class="detail-tabs" role="group" aria-label="หน่วยจัดอันดับสินค้า">
+      <th scope="col">ตัวชี้วัด</th><th scope="col">${tag('a',rangeA)}</th><th scope="col">${tag('b',rangeB)}</th><th scope="col">ผลต่าง</th><th scope="col">เปลี่ยนแปลง</th></tr></thead>
+      <tbody>${rows.map(row=>`<tr><th scope="row">${row.label}</th><td>${row.before}</td><td>${row.after}</td><td>${row.diff}</td><td>${growthCell(row.ratio,row.partial)}</td></tr>`).join('')}</tbody>
+      </table></div>${anyPartial&&partialNote?`<p class="compare-footnote">${partialNote}</p>`:''}</section>
+    ${drivers||breakdowns?`<div class="driver-title"><h2>${reportIcon('rate')}อะไรทำให้ยอดเปลี่ยน</h2>
+      <div class="detail-tabs" role="group" aria-label="ดูตาม">
         <button type="button" data-driver="sales" aria-pressed="${!unitMode}">ยอดขาย</button>
         <button type="button" data-driver="units" aria-pressed="${unitMode}">จำนวนชิ้น</button>
       </div></div><div data-driver-tables></div>`:''}`;
-  if(drivers) renderDrivers(root.querySelector('[data-driver-tables]'),drivers,unitMode);
+  if(drivers||breakdowns) renderDrivers(root.querySelector('[data-driver-tables]'),data,unitMode);
   const trend=root.querySelector('[data-trend-chart]');
   if(!a.coveredDays&&!b.coveredDays){
     trend.querySelector('.trend-body').textContent='ยังไม่มีข้อมูลทั้งสองช่วง ลองเปลี่ยนตัวกรอง';
@@ -106,15 +142,15 @@ export function mount(main,signal){
   channel.value=new URLSearchParams(location.search).get('channel')??'all';
   const forms=Object.fromEntries([...main.querySelectorAll('[data-compare-period]')].map(form=>[form.dataset.comparePeriod,form]));
   const pickers={};
-  let sequence=0,unitMode=false,drivers=null;
+  let sequence=0,unitMode=false,current=null;
   root.addEventListener('click',event=>{
     const button=event.target.closest('[data-driver]');
-    if(!button||!drivers) return;
+    if(!button||!current) return;
     unitMode=button.dataset.driver==='units';
     for(const option of root.querySelectorAll('[data-driver]')){
       option.setAttribute('aria-pressed',String(option===button));
     }
-    renderDrivers(root.querySelector('[data-driver-tables]'),drivers,unitMode);
+    renderDrivers(root.querySelector('[data-driver-tables]'),current,unitMode);
   },{signal});
   const get=()=>Object.fromEntries(Object.entries(forms).flatMap(([key,form])=>[
     [key+'From',form.elements.from.value],[key+'To',form.elements.to.value]
@@ -136,7 +172,7 @@ export function mount(main,signal){
       if(signal.aborted||id!==sequence) return;
       for(const key of ['a','b']) set(key,data[key].period);
       channel.value=data.a.period.channel;
-      drivers=data.drivers;
+      current=data;
       render(main,root,data,unitMode);
       history.replaceState(history.state,'',location.pathname+'?'+new URLSearchParams({...get(),channel:channel.value}));
       status.textContent='';

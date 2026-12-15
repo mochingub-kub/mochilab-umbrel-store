@@ -38,7 +38,7 @@ function monthGrid({month,items,today}) {
       ${bands.map(item=>{
         const a=Math.max(0,(+date(item.from)-+date(from))/86400000),b=Math.min(6,(+date(item.to)-+date(from))/86400000);
         return `<div class="campaign-band"><button type="button" data-campaign="${esc(item.id)}" style="grid-column:${a+1}/${b+2}"
-           title="${esc(item.name)} · ${esc(channelName(item.channel))}"><span>${esc(item.name)}</span><small>${esc(channelName(item.channel))}</small></button></div>`;
+           title="${esc(item.name)} · ${esc(channelName(item.channel))}"><span translate="no">${esc(item.name)}</span><small>${esc(channelName(item.channel))}</small></button></div>`;
       }).join('')}
       ${hidden?`<div class="trend-note">อีก ${hidden} แคมเปญ · ดูในรายการด้านล่าง</div>`:''}
     </div>`;
@@ -49,8 +49,8 @@ function monthGrid({month,items,today}) {
 function listView(items,today) {
   if(!items.length) return '';
   return `<ul class="campaign-list">${items.map(item=>`<li>
-    <div><button type="button" class="campaign-name desktop-feature" data-campaign="${esc(item.id)}">${esc(item.name)}</button>
-      <strong class="phone-campaign-name">${esc(item.name)}</strong><small>${esc(channelName(item.channel))} · ${esc(range(item))}</small></div>
+    <div><button type="button" class="campaign-name desktop-feature" data-campaign="${esc(item.id)}" translate="no">${esc(item.name)}</button>
+      <strong class="phone-campaign-name" translate="no">${esc(item.name)}</strong><small>${esc(channelName(item.channel))} · ${esc(range(item))}</small></div>
     <span class="campaign-state">${label(item,today)}</span>
   </li>`).join('')}</ul>`;
 }
@@ -68,7 +68,7 @@ function detailView({item,windows,overlap},today) {
     return `<p class="trend-note">${label} ${signed}${complete&&baseline.salesCents>0?' · '+growth.format(diff/baseline.salesCents):''}</p>`;
   }
   return `<article class="panel campaign-detail">
-    <div class="campaign-heading"><div><h2>${esc(item.name)}</h2><p class="trend-note">${esc(channelName(item.channel))} · ${range(item)}</p></div>
+    <div class="campaign-heading"><div><h2 translate="no">${esc(item.name)}</h2><p class="trend-note">${esc(channelName(item.channel))} · ${range(item)}</p></div>
       <button type="button" class="campaign-control" data-edit>แก้ไข</button></div>
     <p class="trend-note">${item.skus.length?'SKU ในโปรโมชัน · '+esc(item.skus.join(', ')):'ทุกสินค้าในช่องทาง'}</p>
     ${item.notes?`<p class="campaign-notes">${esc(item.notes)}</p>`:''}

@@ -321,18 +321,23 @@ test('comparison keeps independent windows, missing days and full-coverage growt
   const run=(aTo='2026-10-02',bTo='2026-11-03')=>compareSales(store.db,new URL(
     `http://test/api/compare?aFrom=2026-10-01&aTo=${aTo}&bFrom=2026-11-02&bTo=${bTo}&channel=Shopee`));
   const complete=run();
-  assert.deepEqual(complete.metrics.salesCents,{a:1000,b:4000,diff:3000,growth:3});
+  assert.deepEqual(complete.metrics.salesCents,{a:1000,b:4000,diff:3000,growth:3,partial:false});
   assert.equal(complete.days[1].a.salesCents,0);
   const partial=run('2026-10-03');
   assert.equal(partial.days[2].a.salesCents,null);
   assert.equal(partial.days[2].b,null);
-  assert.equal(partial.metrics.salesCents.growth,null);
+  // v0.3.12: the percent is shown for unequal or incomplete ranges and marked partial.
+  assert.equal(partial.metrics.salesCents.growth,3);
+  assert.equal(partial.metrics.salesCents.partial,true);
   assert.equal(partial.metrics.salesCents.diff,3000);
+  assert.equal(partial.metrics.salesPerDay.partial,true);
+  assert.deepEqual(complete.breakdowns.channels,[{key:'Shopee',a:{salesCents:1000,orders:1,units:2},b:{salesCents:4000,orders:2,units:3}}]);
   const calendar=compareSales(store.db,new URL(
     'http://test/api/compare?aFrom=2026-10-01&aTo=2026-10-31&bFrom=2026-11-01&bTo=2026-11-30&channel=Shopee'));
   assert.equal(calendar.calendarComparison,true);
   assert.equal(calendar.equivalentCoverage,false);
   assert.equal(calendar.metrics.salesCents.growth,3);
+  assert.equal(calendar.metrics.salesCents.partial,false);
   assert.equal(calendar.metrics.salesPerDay.a,1000/31);
   assert.equal(calendar.metrics.salesPerDay.b,4000/30);
   const noBaseline=compareSales(store.db,new URL(
@@ -465,7 +470,7 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   }
   const partial=await report('compare','Shopee,Other');
   assert.equal(partial.equivalentCoverage,false);
-  assert.equal(partial.metrics.salesCents.growth,null);
+  assert.equal(partial.metrics.salesCents.partial,true);
   assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,Facebook'),await report('overview','all'));
   const legacy=await fetch(origin(app.server)+'/orders?channel=Shopee%2CTikTok',{redirect:'manual'});
   assert.equal(legacy.headers.get('location'),'/insights/orders?channel=Shopee%2CTikTok');

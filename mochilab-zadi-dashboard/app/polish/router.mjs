@@ -1,3 +1,4 @@
+import './i18n.mjs';
 import {installReportHeader} from './report-header.mjs';
 import {enhanceReportIcons} from './report-icons.mjs';
 import {routes,pageKeys,section} from './routes.mjs';
