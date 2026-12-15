@@ -44,7 +44,7 @@ export function uploadsRoute(uploads,{advance,marketing}={}) {
       if (parts.length===3 && req.method==='POST') {
         if (req.headers['content-type']!=='application/octet-stream') throw new UploadError('ชนิดคำขออัปโหลดไม่ถูกต้อง',415);
         const bytes=await readUploadBody(req),filename=url.searchParams.get('filename');
-        const detected=marketing&&url.searchParams.get('detect')==='auto'&&/\.xlsx$/i.test(filename??'')
+        const detected=marketing&&url.searchParams.get('detect')==='auto'&&marketing.claims(bytes,filename)
           ?marketing.stage(bytes,filename,{allowUnrecognized:true}):null;
         return json(res,200,detected?{...detected,kind:'marketing'}:uploads.stage(bytes,filename));
       }

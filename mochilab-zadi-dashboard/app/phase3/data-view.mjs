@@ -19,11 +19,12 @@ const marketingOriginal=job=>`<a class="job-link" href="/api/marketing-imports/$
 
 function marketingCard(item) {
   const {job,duplicate}=item;
-  const report='/growth/analytics?'+new URLSearchParams({platform:job.platform,from:job.from,to:job.to});
+  const affiliate=/ Affiliate$/.test(job.platform);
+  const report='/growth/analytics?'+new URLSearchParams({platform:job.platform.replace(/ Affiliate$/,''),from:job.from,to:job.to});
   return `<article class="upload-preview"><div class="preview-head"><div>${title(job)}
     <p class="meta">การตลาด · ${esc(job.platform)} · ${range(job)} · ${esc(job.basis)}</p></div>${mark(job,duplicate)}</div>
-    <dl class="file-metrics"><div><dt>ยอดตามแพลตฟอร์ม</dt><dd>${esc(money(job.summary.gmvCents))}</dd></div>
-    <div><dt>สินค้า</dt><dd>${n.format(job.products)}</dd></div></dl>
+    <dl class="file-metrics"><div><dt>${affiliate?'ยอดขายจาก Affiliate':'ยอดตามแพลตฟอร์ม'}</dt><dd>${esc(money(job.summary.gmvCents))}</dd></div>
+    ${affiliate?'':`<div><dt>สินค้า</dt><dd>${n.format(job.products)}</dd></div>`}</dl>
     ${job.replaces.length?`<p class="notice">เมื่อยืนยัน จะใช้ไฟล์นี้แทน ${n.format(job.replaces.length)} ช่วงเดิม</p>
     <ul>${job.replaces.map(row=>`<li>${range(row)} · ${esc(row.filename)}</li>`).join('')}</ul>`:''}
     ${job.warnings.length?`<div class="file-issues"><details><summary>คำเตือนและฐานข้อมูล</summary>

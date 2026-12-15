@@ -1099,3 +1099,10 @@ main :is(.section-tabs a[aria-current],.detail-tabs button[aria-pressed=true],.t
 .creator-panel .creator-unknown{color:var(--secondary)}
 .creator-note{margin:8px 0 0;font-size:13px}
 @media(max-width:759px){.creator-panel{display:none}}
+.creator-panel .affiliate-channels :is(th,td):nth-child(2){text-align:end}
+.creator-panel tbody th{background:transparent}
+.creator-panel h3{margin:var(--step-3,16px) 0 8px;font-size:15px}
+.affiliate-totals{margin-top:var(--step-3,16px);padding-top:12px;border-top:1px solid var(--line)}
+.affiliate-totals .file-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:0}
+.affiliate-totals dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+.affiliate-totals dt{font-size:13px;color:var(--secondary)}
