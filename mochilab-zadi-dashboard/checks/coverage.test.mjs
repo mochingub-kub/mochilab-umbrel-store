@@ -47,3 +47,35 @@ test('a data set that starts mid-month is not missing the days before it', () =>
   assert.equal(eve.cells['2026-10'].state,'none');
   assert.equal(eve.cells['2026-11'].state,'full');
 });
+
+test('days with no ZORT orders for a channel count as quiet, days with ZORT orders stay missing', () => {
+  const db=new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE source_orders(id INTEGER PRIMARY KEY, source TEXT, channel TEXT, order_id TEXT, day TEXT, batch TEXT, metadata TEXT);`);
+  const order=db.prepare('INSERT INTO source_orders(source,channel,order_id,day,batch) VALUES (?,?,?,?,?)');
+  // TikTok file: November complete, December from the 7th.
+  order.run('tiktok','TikTok','t0','2026-11-01','b0');order.run('tiktok','TikTok','t1','2026-11-30','b0');
+  order.run('tiktok','TikTok','t2','2026-12-07','b1');order.run('tiktok','TikTok','t3','2026-12-14','b1');
+  // ZORT file covers 1-14 Dec (Facebook orders), and has one TikTok order on 3 Dec only.
+  order.run('zort','Facebook','f1','2026-12-01','z1');order.run('zort','Facebook','f2','2026-12-14','z1');
+  order.run('zort','TikTok','zt','2026-12-03','z1');
+  const tiktok=dataCoverage(db,{today:'2026-12-15'}).groups[0].rows.find(r=>r.key==='tiktok');
+  const dec=tiktok.cells['2026-12'];
+  assert.deepEqual(dec.missing,[{from:'2026-12-03',to:'2026-12-03'}]);
+  assert.deepEqual(dec.quiet,[{from:'2026-12-01',to:'2026-12-02'},{from:'2026-12-04',to:'2026-12-06'}]);
+  assert.equal(dec.state,'current');
+  assert.equal(tiktok.latest,'2026-12-14');
+  assert.equal(tiktok.cells['2026-11'].state,'full');
+});
+
+test('a quiet week at the start of a month is complete when ZORT has no orders for the channel', () => {
+  const db=new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE source_orders(id INTEGER PRIMARY KEY, source TEXT, channel TEXT, order_id TEXT, day TEXT, batch TEXT, metadata TEXT);`);
+  const order=db.prepare('INSERT INTO source_orders(source,channel,order_id,day,batch) VALUES (?,?,?,?,?)');
+  order.run('tiktok','TikTok','t0','2026-11-01','b0');order.run('tiktok','TikTok','t1','2026-11-30','b0');
+  order.run('tiktok','TikTok','t2','2026-12-07','b1');order.run('tiktok','TikTok','t3','2026-12-14','b1');
+  order.run('zort','Facebook','f1','2026-12-01','z1');order.run('zort','Facebook','f2','2026-12-14','z1');
+  const dec=dataCoverage(db,{today:'2026-12-15'}).groups[0].rows.find(r=>r.key==='tiktok').cells['2026-12'];
+  assert.equal(dec.state,'full');
+  assert.deepEqual(dec.missing,[]);
+  assert.deepEqual(dec.quiet,[{from:'2026-12-01',to:'2026-12-06'}]);
+});
