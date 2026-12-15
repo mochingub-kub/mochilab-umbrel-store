@@ -3,7 +3,7 @@ import {insightsWorkbook} from '../review-20261112/test-source/lib/insights-expo
 import {aggregate,CHANNELS} from '../review-20261112/test-source/lib/engine.mjs';
 import {channelBreakdown} from '../review-20261112/test-source/lib/export-channels.mjs';
 import {MINI_REPORT_HEADERS} from '../review-20261112/test-source/lib/export-workbook.mjs';
-import {PLATFORM_STOCK_DETAIL_HEADERS,PLATFORM_STOCK_MONTHLY_HEADERS,PLATFORM_STOCK_EXCEPTION_HEADERS,platformStockExport} from '../review-20261112/test-source/lib/zort-quantities.mjs';
+import {PLATFORM_STOCK_DETAIL_HEADERS,PLATFORM_STOCK_MONTHLY_HEADERS,PLATFORM_STOCK_EXCEPTION_HEADERS,SALES_OUT_GAP_CODE,platformStockExport} from '../review-20261112/test-source/lib/zort-quantities.mjs';
 import {lengthOf,rangeSummary} from '../phase1/report.mjs';
 import {includesChannel} from '../phase1/channel-scope.mjs';
 import {channelsReport,salesPeriod} from '../phase4/sales.mjs';
@@ -99,7 +99,7 @@ export function salesWorkbook(store,url) {
   const orderFacts=facts.filter(row=>row.kind==='order').map(row=>salesOrderRecord(row.payload))
     .sort((a,b)=>b.date.localeCompare(a.date)||a.channel.localeCompare(b.channel)||a.orderId.localeCompare(b.orderId));
   objectSheet('ออเดอร์',mini?MINI_REPORT_HEADERS.ออเดอร์:salesOrderFields,orderFacts);
-  const zort=platformStockExport(facts);
+  const zort=platformStockExport(facts,{pendingAfter:store.cutoff()??''});
   objectSheet('สรุปสินค้าขายออกรายเดือน',PLATFORM_STOCK_MONTHLY_HEADERS,zort.platformStockMonthly);
   if(!mini){
     objectSheet('รายละเอียดสินค้าขายออก',PLATFORM_STOCK_DETAIL_HEADERS,zort.platformStockOrders);
@@ -107,7 +107,10 @@ export function salesWorkbook(store,url) {
     const {stock,issues,manual,pairs}=aggregate(facts);
     objectSheet('สต็อก',['sku','product','sold','gift','adjustment','unclassified','physical','pending',
       'expected','actual','variance','review','rawOrders','matchedOrders','missingOrders','short','excess','status'],stock);
-    objectSheet('รายการตรวจสอบ',['code','message','key','date','channel'],issues);
+    // Reconcile pieces with sales: every counted order must appear in the sales-out sheets.
+    const gapMessages={'no-lines':'ออเดอร์นับยอดขายแต่ไม่มีรายการสินค้าให้นับชิ้น','zort-unmatched':'ออเดอร์นับยอดขาย แต่เอกสาร ZORT ยังจับคู่ไม่ได้ · นับชิ้นจากออเดอร์ขายชั่วคราว'};
+    const gaps=zort.platformStockGaps.map(g=>({code:SALES_OUT_GAP_CODE,message:gapMessages[g.reason],key:g.channel+'|'+g.orderId,date:g.date,channel:g.channel}));
+    objectSheet('รายการตรวจสอบ',['code','message','key','date','channel'],[...issues,...gaps]);
     objectSheet('รายการZORT',['date','channel','orderId','sku','product','units','classification','reference'],manual);
     objectSheet('สินค้าซื้อร่วม',['primary','secondary','orders','units','sales'],pairs.map(row=>({...row,sales:baht(row.salesCents)})));
     objectSheet('Mapping',['channel','parent','component','multiplier','type','active'],rules.mappings);

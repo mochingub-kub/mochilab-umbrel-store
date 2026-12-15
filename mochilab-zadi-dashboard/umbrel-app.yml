@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.18"
+version: "0.3.19"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,7 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  แผง "ข้อมูลครบถึงไหน" ไม่เตือนผิดเมื่อช่วงไหนไม่มีออเดอร์จริง เช่น TikTok สัปดาห์แรกของเดือน
-  ใช้ข้อมูล ZORT ยืนยัน: วันที่ ZORT ไม่มีออเดอร์ของช่องทางนั้นนับว่าครบ ส่วนวันที่ ZORT มีออเดอร์แต่ไฟล์ไม่มีจะขึ้นว่าไม่ครบเสมอ
+  ไฟล์ Excel ส่วน "สรุปสินค้าขายออก" นับชิ้นครบทุกออเดอร์ที่นับยอดขายแล้ว ออเดอร์ที่ ZORT ยังไม่ตัดสต็อก (เช่น กำลังส่ง หรือ ที่ต้องจัดส่ง)
+  นับจากรายการในออเดอร์และแสดงในคอลัมน์ใหม่ "รอ ZORT ตัดสต็อก" ถ้ามีออเดอร์ที่นับชิ้นไม่ได้จะขึ้นใน "รายการตรวจสอบ"
+  สถานะ Facebook "รอโอน" นับเป็นรอชำระ ไม่นับยอดขายจนกว่าลูกค้าโอน (ข้อมูลก่อนวันปิดยอดย้อนหลังไม่เปลี่ยน)
+  ตัวนับของแถมรวมของแถมจาก Facebook แล้ว

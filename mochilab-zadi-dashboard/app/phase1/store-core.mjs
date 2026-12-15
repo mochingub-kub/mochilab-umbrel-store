@@ -15,6 +15,18 @@ function liveStatusRules(rules) {
   return {...rules,statuses:[...rules.statuses,tiktokUnpaid]};
 }
 
+// v0.3.19: Facebook "รอโอน" means the customer has not transferred yet. It is unpaid, not a sale.
+// Migrate only the untouched legacy default, once. An owner who sets it back later keeps that choice.
+export const FACEBOOK_TRANSFER_MIGRATION='facebook-transfer-unpaid';
+const legacyFacebookTransfer={channel:'Facebook',status:'รอโอน',group:'Sales Active',gross:1,sales:1,cancelled:0,stock:1};
+const unpaidFacebookTransfer={channel:'Facebook',status:'รอโอน',group:'Pending Payment',gross:1,sales:0,cancelled:0,stock:0};
+export function migrateStatusRules(rules) {
+  const done=Array.isArray(rules.statusMigrations)?rules.statusMigrations:[];
+  if (done.includes(FACEBOOK_TRANSFER_MIGRATION)) return null;
+  return {...rules,statusMigrations:[...done,FACEBOOK_TRANSFER_MIGRATION],
+    statuses:rules.statuses.map(row=>isDeepStrictEqual(row,legacyFacebookTransfer)?{...unpaidFacebookTransfer}:row)};
+}
+
 function groups(rows, key) {
   const map = new Map();
   for (const row of rows) {
@@ -66,6 +78,17 @@ export class StoreCore {
       const insert = this.db.prepare('INSERT INTO sku_catalog VALUES (?,?)');
       for (const item of SKU_MASTER.items) insert.run(item.sku, JSON.stringify(item));
     });
+    // A failed rebuild rolls the migration back. The app still starts with the saved rules.
+    try { this.write(() => {
+      const { revision, rules } = this.currentRules();
+      const next = migrateStatusRules(rules);
+      // Write only when a row changes, so other databases keep their revision.
+      if (!next || isDeepStrictEqual(rules.statuses,next.statuses)) return;
+      this.db.prepare('INSERT INTO rules_history VALUES (?,?)').run(revision+1,JSON.stringify(next));
+      this.db.prepare('UPDATE rules SET revision=?').run(revision+1);
+      // Rebuild covers live days only. Archive days before the cutoff stay locked.
+      this.rebuild({ rulesChanged: true });
+    }); } catch (error) { console.error('Status rule migration skipped:', error.message); }
   }
 
   write(work) {
