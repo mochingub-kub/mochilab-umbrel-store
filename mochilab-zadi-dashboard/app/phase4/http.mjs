@@ -1,4 +1,5 @@
 import {creatorReport,indexAttribution} from './attribution.mjs';
+import {shopeeAffiliateReport,tiktokAffiliateSummary} from './affiliate.mjs';
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
 import {campaignCalendar,campaignCatalog,campaignDetail,saveCampaign,archiveCampaign} from './campaigns.mjs';
@@ -76,7 +77,13 @@ export function analyticsRoute(db,marketing,store) {
       if(url.pathname==='/api/compare'&&req.method==='GET') return json(res,200,readSnapshot(db,()=>compareSales(db,url)));
       if(url.pathname==='/api/tiktok-creators'&&req.method==='GET'){
         indexAttribution(db);
-        return json(res,200,readSnapshot(db,()=>creatorReport(db,url)));
+        return json(res,200,readSnapshot(db,()=>{
+          const report=creatorReport(db,url);
+          return {...report,affiliate:tiktokAffiliateSummary(db,report.period)};
+        }));
+      }
+      if(url.pathname==='/api/shopee-affiliates'&&req.method==='GET'){
+        return json(res,200,readSnapshot(db,()=>shopeeAffiliateReport(db,salesPeriod(db,url))));
       }
       if (pages.includes(page)&&url.pathname==='/api/'+page&&req.method==='GET') {
         const data=readSnapshot(db,()=>{

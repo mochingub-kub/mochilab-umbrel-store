@@ -4,6 +4,7 @@ import {sha256} from '../phase1/store-core.mjs';
 import {parseInsights,parseShopeeDaily,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
 
 import {MarketingError,marketingReads,monthlyMarketingReads} from './marketing-report.mjs';
+import {looksLikeAffiliateCsv,parseAffiliate} from './affiliate.mjs';
 export {MarketingError};
 const schema=`
 CREATE TABLE IF NOT EXISTS marketing_imports (
@@ -59,13 +60,16 @@ export class Marketing {
   stage(bytes,filename,{created=new Date().toISOString(),allowUnrecognized=false}={}) {
     if (!filename||filename.length>240||/[\/\\\u0000-\u001f\u007f]/.test(filename)) throw new MarketingError('ชื่อไฟล์การตลาดไม่ถูกต้อง');
     const buffer=new Uint8Array(bytes);
-    try { validateInsightsFile(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
+    const affiliateCsv=looksLikeAffiliateCsv(buffer,filename);
+    if (affiliateCsv&&(!buffer.byteLength||buffer.byteLength>8*1024*1024)) throw new MarketingError('ไฟล์ต้องไม่เกิน 8 MB');
+    if (!affiliateCsv) try { validateInsightsFile(buffer,filename); } catch (error) { throw new MarketingError(error.message); }
     const hash=sha256(buffer);
     const lookup=this.db.prepare('SELECT id FROM marketing_imports WHERE hash=?');
     const existing=lookup.get(hash);
     if (existing) return {job:this.get(existing.id),duplicate:true};
     let report;
-    try { report=parseInsights(buffer,filename,{allowUnrecognized}); } catch (error) { throw new MarketingError(error.message); }
+    try { report=parseAffiliate(buffer,filename)??(affiliateCsv?null:parseInsights(buffer,filename,{allowUnrecognized})); }
+    catch (error) { throw new MarketingError(error.message); }
     if (!report) return null;
     return this.store.write(()=>{
       const retry=lookup.get(hash);
@@ -90,6 +94,10 @@ export class Marketing {
       this.db.prepare("UPDATE marketing_imports SET status='complete' WHERE id=?").run(id);
       return this.get(id);
     });
+  }
+  // The Data page sends .xlsx files and Shopee affiliate .csv files here first.
+  claims(bytes,filename) {
+    return /\.xlsx$/i.test(filename??'')||looksLikeAffiliateCsv(bytes,filename);
   }
   history() {
     return this.db.prepare('SELECT id FROM marketing_imports ORDER BY created DESC,rowid DESC LIMIT 100').all().map(row=>this.get(row.id));

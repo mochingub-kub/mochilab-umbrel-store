@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.13"
+version: "0.3.14"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  กราฟการเข้าชมและออเดอร์รายวันชี้ดูค่าแต่ละวันได้แล้ว
-  หน้าการตลาด TikTok มีตารางยอดขายตามที่มา (วิดีโอ, LIVE, การ์ดสินค้า) และครีเอเตอร์ จากไฟล์คำสั่งซื้อ TikTok ที่อัปโหลด
+  อัปโหลดรายงาน Affiliate ได้ในหน้าข้อมูล: Shopee (Seller Conversion Report .csv) และ TikTok (Transaction Analysis .xlsx)
+  หน้าการตลาด Shopee มีตารางยอดขายและค่าคอมมิชชั่นแยกตาม Affiliate และช่องทางที่แชร์ลิงก์ ส่วน TikTok แสดงภาพรวม Affiliate ของช่วงไฟล์

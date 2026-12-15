@@ -4,6 +4,7 @@ import {categoryLabel} from '/polish/categories.mjs';
 import {mountProductDetail} from './product-page.mjs';
 import {focusControl,syncDropdown} from '/polish/dropdown.mjs';
 import {request} from '/polish/api-client.mjs';
+import {thaiDate} from '/polish/dates.mjs';
 import {render,tabs,trafficMetrics} from './analytics-view.mjs';
 
 const categoryColors={skincare:'#c2410c',makeup:'#0f766e',perfume:'#6d28d9',free_gift:'#1d4ed8'};
@@ -40,9 +41,62 @@ async function drawCreators(root,period,signal){
     ].filter(Boolean);
     panel.innerHTML=`<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2>
       <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>
-      ${body}${notes.map(note=>`<p class="meta creator-note">${note}</p>`).join('')}`;
+      ${body}${notes.map(note=>`<p class="meta creator-note">${note}</p>`).join('')}${affiliateTotals(data.affiliate??[])}`;
   }catch(error){
     if(!signal.aborted&&id===creatorRequest) panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
+  }
+}
+
+const dateRange=(from,to)=>from===to?thaiDate(from):`${thaiDate(from)} – ${thaiDate(to)}`;
+const stat=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+// Shop totals from the TikTok Affiliate summary file. It has no per-creator rows.
+function affiliateTotals(files){
+  if(!files.length) return '';
+  return files.map(file=>`<div class="affiliate-totals"><h3>ภาพรวม Affiliate จาก TikTok · ${dateRange(file.from,file.to)}</h3>
+    <dl class="file-metrics">${stat('GMV จากครีเอเตอร์',creatorMoney.format(file.gmvCents/100))}
+    ${stat('ค่าคอมมิชชั่นโดยประมาณ',creatorMoney.format(file.commissionCents/100))}
+    ${stat('ตัวอย่างสินค้าที่จัดส่งแล้ว',file.samples==null?'—':creatorCount.format(file.samples))}
+    ${stat('วิดีโอ',file.videos==null?'—':creatorCount.format(file.videos))}
+    ${stat('ไลฟ์สตรีม',file.lives==null?'—':creatorCount.format(file.lives))}
+    ${stat('ครีเอเตอร์ที่ร่วมงาน',file.creators==null?'—':creatorCount.format(file.creators))}</dl>
+    <p class="meta creator-note">${file.inside?'':'ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์ · '}GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน และนับตามระบบ TikTok จึงอาจไม่ตรงกับตารางด้านบน</p></div>`).join('');
+}
+
+let affiliateRequest=0;
+// Shopee affiliate sales and cost by affiliate and share channel, from the Shopee Affiliate conversion report.
+async function drawShopeeAffiliates(root,period,signal){
+  const id=++affiliateRequest;
+  const panel=document.createElement('section');
+  panel.className='panel detail-panel creator-panel';
+  const title='<h2>ยอดขายจาก Affiliate Shopee</h2>';
+  panel.innerHTML=title+'<p class="meta">กำลังโหลด</p>';
+  (root.querySelector('.marketing-breakdown')??root).before(panel);
+  try{
+    const data=await request('/api/shopee-affiliates?'+new URLSearchParams({from:period.from,to:period.to}));
+    if(signal.aborted||id!==affiliateRequest) return;
+    const {totals,affiliates,channels,files}=data;
+    if(!files.length){
+      panel.innerHTML=title+'<p class="trend-note">ยังไม่มีไฟล์ Affiliate Shopee ในช่วงนี้ ดาวน์โหลดได้จาก Shopee Affiliate (Seller) แล้วอัปโหลดในหน้าข้อมูล</p>';
+      return;
+    }
+    const percent=value=>value==null?'—':Math.round(value*1000)/10+'%';
+    const top=affiliates.slice(0,10),rest=affiliates.slice(10);
+    const restRow=rest.length?rest.reduce((sum,row)=>({orders:sum.orders+row.orders,units:sum.units+row.units,salesCents:sum.salesCents+row.salesCents,expenseCents:sum.expenseCents+row.expenseCents}),{orders:0,units:0,salesCents:0,expenseCents:0}):null;
+    const row=(head,r,via)=>`<tr><th scope="row">${head}</th><td>${via}</td><td>${creatorCount.format(r.orders)}</td><td>${creatorCount.format(r.units)}</td>
+      <td>${creatorMoney.format(r.salesCents/100)}</td><td>${creatorMoney.format(r.expenseCents/100)}</td><td>${percent(r.salesCents>0?r.expenseCents/r.salesCents:null)}</td></tr>`;
+    const table=`<div class="table-wrap"><table aria-label="ยอดขายจาก Affiliate Shopee"><thead><tr><th scope="col">Affiliate</th><th scope="col">ช่องทางที่แชร์</th>
+      <th scope="col">ออเดอร์</th><th scope="col">จำนวนชิ้น</th><th scope="col">ยอดขาย</th><th scope="col">ค่าคอมมิชชั่น</th><th scope="col">% ค่าคอม</th></tr></thead><tbody>
+      ${top.map(r=>row(`<span translate="no">${escapeHtml(r.affiliate)}</span>`,r,`<span translate="no">${escapeHtml(r.channels.join(', '))}</span>`)).join('')}
+      ${restRow?row(`อื่น ๆ ${creatorCount.format(rest.length)} คน`,restRow,'<span class="meta">—</span>'):''}</tbody></table></div>`;
+    const channelTable=`<div class="table-wrap"><table class="affiliate-channels" aria-label="ช่องทางที่ Affiliate แชร์"><thead><tr><th scope="col">ช่องทางที่แชร์</th><th scope="col">ออเดอร์</th><th scope="col">ยอดขาย</th><th scope="col">สัดส่วนยอด</th></tr></thead><tbody>
+      ${channels.map(r=>`<tr><th scope="row"><span translate="no">${escapeHtml(r.channel)}</span></th><td>${creatorCount.format(r.orders)}</td><td>${creatorMoney.format(r.salesCents/100)}</td><td>${percent(totals.salesCents>0?r.salesCents/totals.salesCents:null)}</td></tr>`).join('')}</tbody></table></div>`;
+    panel.innerHTML=`${title}
+      <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์</span> ${creatorCount.format(totals.orders)} · <span>ค่าคอมมิชชั่นรวม</span> ${creatorMoney.format(totals.expenseCents/100)} (${percent(totals.costShare)}) · <span>Affiliate</span> ${creatorCount.format(totals.affiliates)}</p>
+      ${table}<h3>ช่องทางที่ Affiliate แชร์ลิงก์</h3>${channelTable}
+      <p class="meta creator-note"><span>นับออเดอร์ที่ยังไม่สำเร็จด้วย ไม่นับออเดอร์ที่ยกเลิก</span> · <span>ออเดอร์ยกเลิก</span> ${creatorCount.format(totals.cancelledOrders)} · <span>ค่าคอมมิชชั่น = ค่าใช้จ่ายที่ร้านจ่าย รวม VAT</span></p>
+      <p class="meta creator-note">ไฟล์ที่ใช้: ${files.map(f=>dateRange(f.from,f.to)).join(', ')}</p>`;
+  }catch(error){
+    if(!signal.aborted&&id===affiliateRequest) panel.innerHTML=title+'<p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
   }
 }
 
@@ -71,6 +125,7 @@ export function mount(main,signal) {
     root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,chartMetric);
     installTrafficTooltips(root);
     if(page==='marketing'&&data.period?.platform==='TikTok') drawCreators(root,data.period,signal);
+    if(page==='marketing'&&data.period?.platform==='Shopee') drawShopeeAffiliates(root,data.period,signal);
     const category=root.querySelector('[data-category-contribution]');
     if(category){
       const groups=data.categoryRollups.filter(row=>row.salesCents!==0).map(row=>({...row,channel:row.category}));
