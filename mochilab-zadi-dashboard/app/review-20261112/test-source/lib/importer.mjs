@@ -12,13 +12,15 @@ export function csvRows(input){
  if(quoted)throw new Error('CSV มีเครื่องหมายคำพูดที่ปิดไม่ครบ');if(field||row.length){row.push(field);rows.push(row);}return rows;
 }
 export function normalizeRecords(records,source){
- const orders=new Map(),errors=[],seenRows=new Set();let lineCount=0,skipped=0;
+ const orders=new Map(),errors=[],seenRows=new Set(),repeatedOrders=new Map();let lineCount=0,skipped=0;
  records.forEach((r,i)=>{try{
   const z=source==='zort',s=source==='shopee';
   const id=r[z?'รายการ':s?'หมายเลขคำสั่งซื้อ':'Order ID'];const rawDate=r[z?'วันที่ทำรายการ':s?'วันที่ทำการสั่งซื้อ':'Created Time'];
   if(z&&!text(rawDate)&&/^(Exported by|Date Time)$/.test(text(r['ประเภท']))){skipped++;return;}
   if(!text(id)&&!text(rawDate)){skipped++;return;}
-  const signature=JSON.stringify(Object.entries(r).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,text(v)]));if(seenRows.has(signature))throw new Error('พบแถวรายละเอียดซ้ำ กรุณาตรวจไฟล์ต้นทาง');seenRows.add(signature);
+  const signature=JSON.stringify(Object.entries(r).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,text(v)]));
+  // ZORT lists a second unit of the same SKU as a separate, identical row. Accept it here; the order-total check below rejects real double exports.
+  const repeatedRow=seenRows.has(signature);if(repeatedRow&&!z)throw new Error('พบแถวรายละเอียดซ้ำ กรุณาตรวจไฟล์ต้นทาง');seenRows.add(signature);
   if(typeof id==='number'&&!Number.isSafeInteger(id))throw new Error('เลขออเดอร์ถูกแปลงเป็นตัวเลขจนสูญเสียความแม่นยำ ให้ส่งออกเป็นข้อความ');
   if(!text(id))throw new Error('ไม่มีเลขออเดอร์');
   const channel=z?channelFor(r['ช่องทางการขาย']):s?'Shopee':'TikTok';const qty=numeric(r[z?'จำนวน':s?'จำนวน':'Quantity']);const returned=z?0:numeric(r[s?'จำนวนที่ส่งคืน':'Sku Quantity of return']);
@@ -38,13 +40,15 @@ export function normalizeRecords(records,source){
   if(z)line.sourceChannel=text(r['ช่องทางการขาย'])||channel;
   if(!line.sku&&qty>0)throw new Error('ไม่มีรหัส SKU');if(!line.status)throw new Error('ไม่มีสถานะออเดอร์');
   if(line.valueCents<0||line.orderValueCents<0)throw new Error('มูลค่าติดลบ ต้องตรวจข้อมูลต้นทาง');
-  const key=source+'|'+channel+'|'+line.orderId;let order=orders.get(key);if(!order){order={source,channel,orderId:line.orderId,date:line.date,key,lines:[]};orders.set(key,order);}if(order.date!==line.date||order.lines.some(l=>l.status!==line.status))throw new Error('ออเดอร์เดียวกันมีวันที่หรือสถานะขัดแย้ง');order.lines.push(line);lineCount++;
+  const key=source+'|'+channel+'|'+line.orderId;let order=orders.get(key);if(!order){order={source,channel,orderId:line.orderId,date:line.date,key,lines:[]};orders.set(key,order);}if(order.date!==line.date||order.lines.some(l=>l.status!==line.status))throw new Error('ออเดอร์เดียวกันมีวันที่หรือสถานะขัดแย้ง');order.lines.push(line);lineCount++;if(repeatedRow)repeatedOrders.set(key,i+1);
  }catch(e){errors.push({row:i+1,message:e.message});}});
  for(const order of orders.values())if(source==='zort'&&ZORT_CHANNELS.includes(order.channel)){
   const totals=[...new Set(order.lines.filter(l=>l.orderValuePresent).map(l=>l.orderValueCents))];
   if(totals.length>1||(!totals.length&&order.lines.some(l=>l.valueCents>0)))errors.push({row:order.lines[0].sourceRow,message:'ยอดรวมเอกสาร ZORT ขาดหรือขัดแย้ง: '+order.orderId});
   else for(const line of order.lines)line.orderValueCents=totals[0]??0;
  }
+ for(const [key,row] of repeatedOrders){const order=orders.get(key);const present=order.lines.filter(l=>l.orderValuePresent);const sum=order.lines.reduce((n,l)=>n+l.valueCents,0);
+  if(!present.length||sum>present[0].orderValueCents)errors.push({row,message:'พบแถวรายละเอียดซ้ำ และยอดรวมสินค้าเกินยอดเอกสาร กรุณาตรวจไฟล์ต้นทาง: '+order.orderId});}
  const review={cancelledOrders:0,returnReviewOrders:0,warnings:[]};
  for(const order of orders.values()){
   if(source!=='zort'&&statusFor(order.channel,order.lines[0].status).cancelled===1)review.cancelledOrders++;
@@ -64,7 +68,7 @@ export function validateSourceFile(bytes,name){
 export function parseFile(bytes,name){
  validateSourceFile(bytes,name);
  let tables=[],date1904=false;
- if(/\.csv$/i.test(name))tables=[csvRows(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,''))];
+ if(/\.csv$/i.test(name))tables=[csvRows(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^﻿/,''))];
  else if(/\.xlsx$/i.test(name)){
   const book=XLSX.read(bytes,{type:'array',cellDates:false,nodim:true});date1904=!!book.Workbook?.WBProps?.date1904;
   tables=book.SheetNames.map(n=>{const sheet=book.Sheets[n];let maxR=0,maxC=0;for(const k of Object.keys(sheet)){if(k[0]==='!')continue;const c=XLSX.utils.decode_cell(k);maxR=Math.max(maxR,c.r);maxC=Math.max(maxC,c.c);}if(maxR>20000||maxC>200)throw new Error('ไฟล์มีขนาดตารางเกินขอบเขตที่รองรับ');sheet['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:maxR,c:maxC}});return XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true});});
