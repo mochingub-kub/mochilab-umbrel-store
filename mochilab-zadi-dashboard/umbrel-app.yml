@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.10"
+version: "0.3.11"
 port: 18083
 storage:
   dataRoot: data
@@ -28,7 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ปรับตัวอักษร ระยะห่าง การ์ด และปุ่มให้เป็นชุดเดียวกันทุกหน้า
-  จำกัดความกว้างบนจอใหญ่ และจัดตัวชี้วัดบนมือถือเป็นยอดขายเต็มแถวตามด้วยตารางสองคอลัมน์
-  หน้าภาพรวมเทียบเดือนปฏิทินก่อนหน้าเมื่อเลือกเต็มเดือน พร้อมระบุช่วงฐานใต้ตัวชี้วัด
-  ปรับแกนกราฟให้อ่านง่าย จัดวงแหวนและคำอธิบายไว้ข้างกัน และย้ายข้อความเมื่อไม่มีแคมเปญไว้เหนือปฏิทิน
+  อัปโหลดไฟล์ ZORT ได้แม้สินค้าตัวเดียวกันในออเดอร์เดียวกันอยู่คนละแถว ระบบนับเป็นหลายชิ้นเมื่อยอดตรงกับยอดเอกสาร
+  และยังแจ้งเตือนเมื่อแถวซ้ำทำให้ยอดเกินยอดเอกสาร
