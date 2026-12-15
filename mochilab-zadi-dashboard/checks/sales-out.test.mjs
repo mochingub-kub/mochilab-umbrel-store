@@ -98,3 +98,22 @@ test('a saved database with the v0.3.19 rule migrates on start and keeps it afte
     store.db.close();
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('ZORT payment status decides a Facebook sale when the export has it', () => {
+  const paid = (order, pay) => ({...line(order, 'รอโอน', 'SKU-A', 1, 150, 150), 'สถานะการชำระเงิน': pay});
+  const parsed = normalizeRecords([paid('FB-FULL', 'ชำระครบ'), paid('FB-OVER', 'ชำระเกิน'), paid('FB-COD', 'รอชำระ'),
+    {...line('FB-CXL', 'สำเร็จ', 'SKU-A', 1, 150, 150), 'สถานะการชำระเงิน': 'ยกเลิกการชำระ'}], 'zort');
+  assert.equal(parsed.errorCount, 0);
+  const rows = calculate(parsed.orders, rules).rows;
+  const order = id => rows.find(r => r.kind === 'order' && r.payload.orderId === id).payload;
+  assert.equal(order('FB-FULL').salesEligible, true);
+  assert.equal(order('FB-OVER').salesEligible, true);
+  for (const id of ['FB-COD', 'FB-CXL']) {
+    assert.equal(order(id).salesEligible, false);
+    assert.equal(order(id).canonical, 'Pending Payment');
+  }
+  const held = rows.filter(r => r.kind === 'issue' && r.payload.code === 'ZORT_PAYMENT_PENDING').map(r => r.payload.key);
+  assert.deepEqual(held.sort(), ['FB-COD', 'FB-CXL']);
+  const pieces = platformStockExport(rows).platformStockOrders.map(d => d['เลขออเดอร์']);
+  assert.ok(!pieces.includes('FB-COD') && !pieces.includes('FB-CXL'));
+});

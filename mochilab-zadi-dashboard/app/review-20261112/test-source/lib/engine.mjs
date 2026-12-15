@@ -36,6 +36,20 @@ export function channelFor(value) {
   if (v.replace(/\s+/g, '') === 'thaimart') return 'Thaimart';
   return 'Other';
 }
+// ZORT payment status (owner, 2026-12-15): a ZORT-channel order is a sale only when fully paid.
+// The order status (for example "รอโอน" = waiting to leave the warehouse) says nothing about payment.
+export const ZORT_PAID_STATUSES = ['ชำระครบ','ชำระเกิน'];
+export function zortPayment(order) {
+  if (order.source !== 'zort' || !ZORT_CHANNELS.includes(order.channel)) return null;
+  const values = [...new Set(order.lines.map(l => l.paymentStatus).filter(Boolean))];
+  if (!values.length) return null; // Older export without the payment column: keep the status rule.
+  return {paid: values.every(v => ZORT_PAID_STATUSES.includes(v)), value: values.join(', ')};
+}
+export function orderFlags(order, rules = defaults) {
+  const flags = statusFor(order.channel, order.lines[0]?.status, rules), payment = zortPayment(order);
+  if (!payment || payment.paid || flags.sales !== 1) return flags;
+  return {...flags, group: 'Pending Payment', sales: 0, stock: 0, paymentHold: payment.value};
+}
 export function statusFor(channel, value, rules = defaults) {
   let status = text(value);
   if (channel === 'Shopee' && status.startsWith('ผู้ซื้อได้รับสินค้าแล้ว')) status = 'ผู้ซื้อได้รับสินค้าแล้ว';
@@ -127,7 +141,7 @@ export function calculate(records, rules = defaults, findItem = masterItem) {
   for(const order of zort)for(const line of order.lines){
     if(line.kind!=='ขายออก'||line.status!=='สำเร็จ'||!line.sku||line.qty<=0)continue;
     const matched=marketByKey.get(JSON.stringify([line.channel,line.orderId]));
-    const commercial=matched?statusFor(matched.channel,matched.lines[0]?.status,rules).sales===1&&matched.lines.some(l=>l.valueCents>0&&netQuantity(l)>0):ZORT_CHANNELS.includes(line.channel)&&statusFor(line.channel,line.status,rules).sales===1;
+    const commercial=matched?statusFor(matched.channel,matched.lines[0]?.status,rules).sales===1&&matched.lines.some(l=>l.valueCents>0&&netQuantity(l)>0):ZORT_CHANNELS.includes(line.channel)&&orderFlags(order,rules).sales===1;
     const notes=line.reference+' '+line.note;
     const giftType=rules.mappings.find(m=>m.active&&m.channel===line.channel&&m.parent===line.sku)?.type;
     const classification=reversals.notes.has(order)?'suppressed':reversals.sales.has(order)||isCreditNote(order)?'adjustment':
@@ -166,7 +180,8 @@ export function calculate(records, rules = defaults, findItem = masterItem) {
   }
   for (const order of [...market,...zort.filter(o=>ZORT_CHANNELS.includes(o.channel))]) {
     const first=order.lines[0]; if (!first) continue;
-    const flags=statusFor(order.channel,first.status,rules);
+    const flags=orderFlags(order,rules);
+    if(flags.paymentHold)addIssue(first.date,order.channel,order.orderId,'ยังไม่ชำระครบใน ZORT ('+flags.paymentHold+') · ยังไม่นับยอดขาย','ZORT_PAYMENT_PENDING');
     if (!flags.known && order.channel!=='Other') addIssue(first.date,order.channel,order.orderId,'ไม่รู้จักสถานะ: '+first.status,'UNKNOWN_STATUS');
     if(order.returnReview&&!flags.cancelled)addIssue(first.date,order.channel,order.orderId,'รอตรวจผลคืนสินค้า/คืนเงิน · ยอดคืนที่แจ้ง '+(order.returnReview.refundCents/100).toFixed(2)+' บาท · ยังไม่หักยอดขายหรือจำนวนขาย','PENDING_RETURN_REVIEW');
     const zeroType=marketplaceZeroValue(order,rules);
