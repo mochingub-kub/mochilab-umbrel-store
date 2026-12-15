@@ -31,11 +31,11 @@ test('every counted sales order shows its pieces, pending ZORT pieces are marked
   const shipping = byOrder('FB-SHIP');
   assert.equal(shipping.reduce((n, d) => n + d[SALES_QUANTITY_FIELD], 0), 4);
   assert.equal(shipping.reduce((n, d) => n + d[PENDING_ZORT_FIELD], 0), 4);
-  assert.equal(shipping.reduce((n, d) => n + d['ของขาย (ชิ้น)'], 0), units - 2);
+  assert.equal(shipping.reduce((n, d) => n + d['ของขาย (ชิ้น)'], 0), 3);
   assert.equal(shipping.reduce((n, d) => n + d['ของแถม (ชิ้น)'], 0), 1);
   const monthly = out.platformStockMonthly.filter(r => r.sku === 'SKU-A');
   assert.equal(monthly.reduce((n, r) => n + r['ของขาย (ชิ้น)'], 0), units);
-  assert.equal(monthly.reduce((n, r) => n + r[PENDING_ZORT_FIELD], 0), 3);
+  assert.equal(monthly.reduce((n, r) => n + r[PENDING_ZORT_FIELD], 0), 5);
   assert.deepEqual(out.platformStockGaps, []);
 });
 
@@ -44,11 +44,14 @@ test('archive days before the cutoff are never refilled from sales lines', () =>
   assert.equal(out.platformStockOrders.filter(d => d[PENDING_ZORT_FIELD] > 0).length, 0);
 });
 
-test('Facebook รอโอน is unpaid: no sales, no pieces', () => {
-  const order = facts().find(r => r.kind === 'order' && r.payload.orderId === 'FB-WAIT').payload;
-  assert.equal(order.salesEligible, false);
-  assert.equal(order.salesCents, 0);
-  assert.equal(order.canonical, 'Pending Payment');
+test('Facebook รอโอน is paid and waits for dispatch: a sale with pending pieces', () => {
+  const rows = facts();
+  const order = rows.find(r => r.kind === 'order' && r.payload.orderId === 'FB-WAIT').payload;
+  assert.equal(order.salesEligible, true);
+  assert.equal(order.salesCents, 30000);
+  assert.equal(order.canonical, 'Sales Active');
+  const pieces = platformStockExport(rows).platformStockOrders.filter(d => d['เลขออเดอร์'] === 'FB-WAIT');
+  assert.equal(pieces.reduce((n, d) => n + d[PENDING_ZORT_FIELD], 0), 2);
 });
 
 test('Facebook gift lines are counted with marketplace gift lines', () => {
@@ -58,32 +61,37 @@ test('Facebook gift lines are counted with marketplace gift lines', () => {
   assert.equal(orders.find(o => o.orderId === 'FB-WAIT').freeGiftLines, undefined);
 });
 
-test('the legacy Facebook รอโอน rule migrates once and an owner choice stays', () => {
+test('legacy and v0.3.19 Facebook รอโอน rules migrate once to paid, an owner choice stays', () => {
   const legacy = {channel: 'Facebook', status: 'รอโอน', group: 'Sales Active', gross: 1, sales: 1, cancelled: 0, stock: 1};
   const saved = {mappings: [], statuses: [legacy]};
   const next = migrateStatusRules(saved);
-  assert.deepEqual(next.statuses[0], {...legacy, group: 'Pending Payment', sales: 0, stock: 0});
+  const paid = {...legacy, stock: 0};
+  assert.deepEqual(next.statuses[0], paid);
   assert.deepEqual(next.statusMigrations, [FACEBOOK_TRANSFER_MIGRATION]);
+  const unpaid = {...legacy, group: 'Pending Payment', sales: 0, stock: 0};
+  const fixed = migrateStatusRules({mappings: [], statuses: [unpaid], statusMigrations: ['facebook-transfer-unpaid']});
+  assert.deepEqual(fixed.statuses, [paid]);
+  assert.deepEqual(fixed.statusMigrations, [FACEBOOK_TRANSFER_MIGRATION]);
   assert.equal(migrateStatusRules({...next, statuses: [legacy]}), null);
   const custom = {...legacy, stock: 0};
   assert.deepEqual(migrateStatusRules({mappings: [], statuses: [custom]}).statuses, [custom]);
 });
 
-test('a saved database with the legacy rule migrates on start and keeps it after restart', async () => {
+test('a saved database with the v0.3.19 rule migrates on start and keeps it after restart', async () => {
   const {mkdtempSync, rmSync} = await import('node:fs');
   const {tmpdir} = await import('node:os');
   const {join} = await import('node:path');
   const {Store} = await import(new URL('phase1/store.mjs', 'file://' + runtime));
   const dir = mkdtempSync(join(tmpdir(), 'zadi-migrate-'));
   try {
-    const legacy = {channel: 'Facebook', status: 'รอโอน', group: 'Sales Active', gross: 1, sales: 1, cancelled: 0, stock: 1};
+    const legacy = {channel: 'Facebook', status: 'รอโอน', group: 'Pending Payment', gross: 1, sales: 0, cancelled: 0, stock: 0};
     const {statusMigrations, ...old} = DEFAULT_RULES;
     const saved = {...old, statuses: DEFAULT_RULES.statuses.map(r => r.channel === 'Facebook' && r.status === 'รอโอน' ? legacy : r)};
     const file = join(dir, 'm.sqlite');
     let store = new Store(file, saved);
     const first = store.currentRules();
     assert.equal(first.revision, 2);
-    assert.equal(first.rules.statuses.find(r => r.status === 'รอโอน').group, 'Pending Payment');
+    assert.equal(first.rules.statuses.find(r => r.status === 'รอโอน').sales, 1);
     store.db.close();
     store = new Store(file);
     assert.equal(store.currentRules().revision, 2);

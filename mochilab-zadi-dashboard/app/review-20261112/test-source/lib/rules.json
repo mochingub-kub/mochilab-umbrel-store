@@ -167,9 +167,9 @@
     {
       "channel": "Facebook",
       "status": "รอโอน",
-      "group": "Pending Payment",
+      "group": "Sales Active",
       "gross": 1,
-      "sales": 0,
+      "sales": 1,
       "cancelled": 0,
       "stock": 0
     },
@@ -238,6 +238,6 @@
     }
   ],
   "statusMigrations": [
-    "facebook-transfer-unpaid"
+    "facebook-transfer-paid-awaiting-dispatch"
   ]
 }
