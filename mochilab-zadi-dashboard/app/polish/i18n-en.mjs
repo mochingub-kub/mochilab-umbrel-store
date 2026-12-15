@@ -254,7 +254,11 @@ export const EN={
 'ผู้ซื้อที่รายงานในช่องทาง อาจซ้ำข้ามช่องทาง':'Buyers reported per channel can repeat across channels','ผู้ซื้อรวมตามช่วงไฟล์ อาจซ้ำ':'Buyers summed by file range can repeat',
 'ผู้ซื้อร้านตามรายงาน ต่อช่วงไฟล์':'Shop buyers per report, per file range','จำนวนผู้ซื้อร้านตามไฟล์ ต่อช่วงรายงาน':'Shop buyers per file, per report range',
 'รองรับไฟล์ Analytics .xlsx ของ TikTok และ Shopee':'Supports TikTok and Shopee Analytics .xlsx files','TikTok Shop · ทุกเดือนที่มีไฟล์':'TikTok Shop · all months with files',
-'บาท':'THB','สต็อก':'Stock','โปรโมชั่น':'Promotion','ทำของหาย':'Lost by carrier','ตัดสินค้า':'Stock deduction','ตัดสินค้าโอนออก':'Transfer-out deduction','สูญหาย':'Lost'
+'ยอดขาย TikTok ตามที่มาและครีเอเตอร์':'TikTok sales by source and creator','ครีเอเตอร์':'Creator','ที่มา':'Source','ตัวอย่างฟรี':'Free samples',
+'การ์ดสินค้า':'Product cards','วิดีโอ':'Videos','ไม่ทราบที่มา':'Unknown source','ไม่มีออเดอร์ TikTok ในช่วงนี้':'No TikTok orders in this range','คน':'people',
+'ยอดขายนับเฉพาะออเดอร์ที่มียอดและไม่ถูกยกเลิก · ตัวอย่างฟรี = ออเดอร์ ฿0 (ส่งตัวอย่างให้ครีเอเตอร์)':'Sales count paid orders that are not cancelled · Free samples = ฿0 orders (samples sent to creators)',
+'ไม่ทราบที่มา = ออเดอร์ที่มาจาก ZORT หรือไฟล์ที่ไม่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':'Unknown source = orders from ZORT or from files without the Order Channel column. Upload the TikTok Seller Center order export for the same dates to fill it in',
+'ออเดอร์ที่มียอด':'Paid orders','ยอดขายรวม':'Total sales','บาท':'THB','สต็อก':'Stock','โปรโมชั่น':'Promotion','ทำของหาย':'Lost by carrier','ตัดสินค้า':'Stock deduction','ตัดสินค้าโอนออก':'Transfer-out deduction','สูญหาย':'Lost'
 };
 
 // Formats from Intl 'th-TH' and short labels that only match a whole text node.

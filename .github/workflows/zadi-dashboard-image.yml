@@ -28,7 +28,7 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges --tmpfs /tmp:size=16m,mode=1777 \
             -e ZADI_RUNTIME=/app -v "$app/checks:/checks:ro" \
-            --entrypoint node zadi-dashboard:ci --test /checks/runtime.test.mjs /checks/zort-repeat.test.mjs
+            --entrypoint node zadi-dashboard:ci --test /checks/runtime.test.mjs /checks/zort-repeat.test.mjs /checks/attribution.test.mjs
           docker run --rm --network none --entrypoint sh zadi-dashboard:ci -ec '
             test "$(id -u)" = 1000
             test -z "$(find /app -path /app/node_modules -prune -o -type f \

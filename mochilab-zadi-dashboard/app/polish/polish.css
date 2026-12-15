@@ -1083,3 +1083,19 @@ main :is(.section-tabs a[aria-current],.detail-tabs button[aria-pressed=true],.t
 .lang-switch button[aria-pressed="true"]{background:var(--brand);color:var(--paper)}
 .lang-switch button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 @media(max-width:759px){.head-end{margin-inline-start:auto}.head-end .manage-menu{display:none}}
+/* Traffic chart tooltip */
+.marketing-traffic-chart .traffic-hit{cursor:crosshair}
+.marketing-traffic-chart .traffic-guide{stroke:var(--brand-tint);stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
+.traffic-tooltip{position:absolute;z-index:5;display:grid;gap:4px;min-width:170px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:0 8px 24px #18181b1f;font-size:13px;pointer-events:none}
+.traffic-tooltip>span{display:flex;justify-content:space-between;gap:16px;color:var(--secondary)}
+.traffic-tooltip b{color:var(--ink);font-variant-numeric:tabular-nums}
+/* TikTok creator panel */
+.creator-panel{margin-top:var(--step-4)}
+.creator-panel table{width:100%;border-collapse:collapse}
+.creator-panel :is(th,td){padding:8px 12px;text-align:end;font-variant-numeric:tabular-nums}
+.creator-panel :is(th,td):is(:first-child,:nth-child(2)){text-align:start}
+.creator-panel tbody th{font-weight:400}
+.creator-panel tbody tr+tr :is(th,td){border-top:1px solid var(--line)}
+.creator-panel .creator-unknown{color:var(--secondary)}
+.creator-note{margin:8px 0 0;font-size:13px}
+@media(max-width:759px){.creator-panel{display:none}}
