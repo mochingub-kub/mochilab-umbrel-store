@@ -34,15 +34,22 @@ async function drawCreators(root,period,signal){
         <td>${row.creator?`<span translate="no">@${escapeHtml(row.creator)}</span>`:'<span class="meta">—</span>'}</td>
         <td>${creatorCount.format(row.orders)}</td><td>${creatorCount.format(row.units)}</td><td>${creatorMoney.format(row.salesCents/100)}</td>
         <td>${share(row.salesCents)}</td><td>${row.samples?creatorCount.format(row.samples):'<span class="meta">—</span>'}</td></tr>`).join('')}</tbody></table></div>`:
-      '<p class="trend-note">ไม่มีออเดอร์ TikTok ในช่วงนี้</p>';
+      '<p class="trend-note">ยังไม่มีออเดอร์ TikTok ในช่วงนี้</p>';
     const notes=[
       'ยอดขายนับเฉพาะออเดอร์ที่มียอดและไม่ถูกยกเลิก · ตัวอย่างฟรี = ออเดอร์ ฿0 (ส่งตัวอย่างให้ครีเอเตอร์)',
       unknown?'ไม่ทราบที่มา = ออเดอร์ที่ยังไม่มีไฟล์คำสั่งซื้อ TikTok ที่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':''
     ].filter(Boolean);
     panel.innerHTML=`<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2>
-      <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>
-      ${body}${notes.map(note=>`<p class="meta creator-note">${note}</p>`).join('')}${affiliateTotals(data.affiliate??[])}`;
-    if(data.creatorList) drawCreatorList(panel,data.creatorList);
+      ${rows.length?`<p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>`:''}
+      ${body}${rows.length?notes.map(note=>`<p class="meta creator-note">${note}</p>`).join(''):''}`;
+    let last=panel;
+    for(const file of data.affiliate??[]){
+      const section=document.createElement('section');
+      section.className='panel detail-panel creator-panel affiliate-totals';
+      section.innerHTML=affiliateTotals(file);
+      last.after(section);last=section;
+    }
+    if(data.creatorList) drawCreatorList(last,data.creatorList);
   }catch(error){
     if(!signal.aborted&&id===creatorRequest) panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
   }
@@ -53,25 +60,18 @@ const stat=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
 const count=value=>value==null?'—':creatorCount.format(value);
 const baht=valueCents=>valueCents==null?'—':creatorMoney.format(valueCents/100);
 const rate=value=>value==null?'—':(typeof value==='number'?Math.round(value*10000)/100+'%':escapeHtml(value));
+const group=(title,items)=>`<div class="metric-group"><h3>${title}</h3><dl>${items.join('')}</dl></div>`;
 // Shop totals from the TikTok Affiliate summary file. It has no per-creator rows.
-function affiliateTotals(files){
-  if(!files.length) return '';
-  return files.map(file=>`<div class="affiliate-totals"><h3>ภาพรวม Affiliate จาก TikTok · ${dateRange(file.from,file.to)}</h3>
-    <dl class="file-metrics">${stat('GMV จากครีเอเตอร์',baht(file.gmvCents))}
-    ${stat('การคืนเงิน',baht(file.refundCents))}
-    ${stat('ค่าคอมมิชชั่นโดยประมาณ',baht(file.commissionCents))}
-    ${stat('AOV',baht(file.aovCents))}
-    ${stat('CTR',rate(file.ctr))}
-    ${stat('CTOR',rate(file.ctor))}
-    ${stat('วิดีโอ',count(file.videos))}
-    ${stat('ไลฟ์สตรีม',count(file.lives))}
-    ${stat('ครีเอเตอร์ที่ร่วมงาน',count(file.creators))}
-    ${stat('ตัวอย่างสินค้าที่จัดส่งแล้ว',count(file.samples))}
-    ${stat('เนื้อหาจากสินค้าตัวอย่างทั้งหมด',count(file.sampleContent))}
-    ${stat('ครีเอเตอร์ที่โพสต์เนื้อหาเฉลี่ยรายวัน',count(file.dailyPostingCreators))}
-    ${stat('ครีเอเตอร์ที่มียอดขายเฉลี่ยรายวัน',count(file.dailySellingCreators))}
-    ${stat('ลูกค้าเฉลี่ยรายวัน',count(file.dailyCustomers))}</dl>
-    <p class="meta creator-note">${file.inside?'':'ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์ · '}GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน และนับตามระบบ TikTok จึงอาจไม่ตรงกับตารางด้านบน</p></div>`).join('');
+function affiliateTotals(file){
+  return `<h2>ภาพรวม Affiliate TikTok · ${dateRange(file.from,file.to)}</h2>
+    ${file.inside?'':'<p class="notice">ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์</p>'}
+    <div class="metric-groups">
+    ${group('ยอดขาย',[stat('GMV จากครีเอเตอร์',baht(file.gmvCents)),stat('การคืนเงิน',baht(file.refundCents)),stat('ค่าคอมมิชชั่นโดยประมาณ',baht(file.commissionCents)),stat('AOV',baht(file.aovCents))])}
+    ${group('การแปลง',[stat('CTR',rate(file.ctr)),stat('CTOR',rate(file.ctor))])}
+    ${group('คอนเทนต์',[stat('ครีเอเตอร์ที่ร่วมงาน',count(file.creators)),stat('วิดีโอ',count(file.videos)),stat('ไลฟ์สตรีม',count(file.lives)),stat('ตัวอย่างที่ส่ง',count(file.samples)),stat('คอนเทนต์จากตัวอย่าง',count(file.sampleContent))])}
+    ${group('เฉลี่ยต่อวัน',[stat('ครีเอเตอร์ที่โพสต์',count(file.dailyPostingCreators)),stat('ครีเอเตอร์ที่มียอด',count(file.dailySellingCreators)),stat('ลูกค้า',count(file.dailyCustomers))])}
+    </div>
+    <p class="meta creator-note">GMV ยังไม่หักยอดยกเลิกหรือคืนเงิน และนับตามระบบ TikTok จึงอาจไม่ตรงกับตารางยอดขายตามที่มา</p>`;
 }
 
 const creatorViews={
@@ -102,11 +102,13 @@ function drawCreatorList(after,list){
     ${stat('GMV จากการ์ดสินค้า',baht(sum('cardGmvCents')))}</dl>`;
   function table(){
     const q=query.trim().toLowerCase();
+    // CTR on a tiny base is noise: rank it only from 1,000 impressions.
+    const sortValue=r=>sort==='ctr'?(r.impressions>=1000?r.ctr??-1:-1):(r[sort]??-1);
     const picked=rows.filter(creatorViews[view].test).filter(r=>!q||r.creator.toLowerCase().includes(q))
-      .sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||(b.impressions??0)-(a.impressions??0));
+      .sort((a,b)=>sortValue(b)-sortValue(a)||(b.impressions??0)-(a.impressions??0));
     const body=picked.slice(0,shown).map(r=>`<tr><th scope="row"><span translate="no">@${escapeHtml(r.creator)}</span></th>
       <td>${r.gmvCents?baht(r.gmvCents):'<span class="meta">—</span>'}</td><td>${count(r.orders)}</td><td>${r.refundCents?baht(r.refundCents):'<span class="meta">—</span>'}</td>
-      <td>${count(r.impressions)}</td><td>${count(r.videoViews)}</td><td>${r.impressions>0?rate(r.ctr):'<span class="meta">—</span>'}</td>
+      <td>${count(r.impressions)}</td><td>${count(r.videoViews)}</td><td>${r.impressions>=1000?rate(r.ctr):r.impressions>0?`<span class="meta">${rate(r.ctr)}</span>`:'<span class="meta">—</span>'}</td>
       <td>${count(r.videos)} / ${count(r.lives)}</td><td>${count(r.samples)} / ${count(r.sampleContent)}</td><td>${r.commissionCents?baht(r.commissionCents):'<span class="meta">—</span>'}</td></tr>`).join('');
     return `<p class="meta"><span>แสดง</span> ${count(Math.min(shown,picked.length))} / ${count(picked.length)}</p>
       ${picked.length?`<div class="table-wrap creator-list-table"><table aria-label="ครีเอเตอร์ TikTok"><thead><tr><th scope="col">ครีเอเตอร์</th><th scope="col">ยอดขาย</th><th scope="col">ออเดอร์</th>
@@ -156,7 +158,7 @@ async function drawShopeeAffiliates(root,period,signal){
     const percent=value=>value==null?'—':Math.round(value*1000)/10+'%';
     const top=affiliates.slice(0,10),rest=affiliates.slice(10);
     const restRow=rest.length?rest.reduce((sum,row)=>({orders:sum.orders+row.orders,units:sum.units+row.units,salesCents:sum.salesCents+row.salesCents,expenseCents:sum.expenseCents+row.expenseCents}),{orders:0,units:0,salesCents:0,expenseCents:0}):null;
-    const row=(head,r,via)=>`<tr><th scope="row">${head}</th><td>${via}</td><td>${creatorCount.format(r.orders)}</td><td>${creatorCount.format(r.units)}</td>
+    const row=(head,r,via)=>`<tr><th scope="row">${head}</th><td class="wrap">${via}</td><td>${creatorCount.format(r.orders)}</td><td>${creatorCount.format(r.units)}</td>
       <td>${creatorMoney.format(r.salesCents/100)}</td><td>${creatorMoney.format(r.expenseCents/100)}</td><td>${percent(r.salesCents>0?r.expenseCents/r.salesCents:null)}</td></tr>`;
     const table=`<div class="table-wrap"><table aria-label="ยอดขายจาก Affiliate Shopee"><thead><tr><th scope="col">Affiliate</th><th scope="col">ช่องทางที่แชร์</th>
       <th scope="col">ออเดอร์</th><th scope="col">จำนวนชิ้น</th><th scope="col">ยอดขาย</th><th scope="col">ค่าคอมมิชชั่น</th><th scope="col">% ค่าคอม</th></tr></thead><tbody>
@@ -165,7 +167,8 @@ async function drawShopeeAffiliates(root,period,signal){
     const channelTable=`<div class="table-wrap"><table class="affiliate-channels" aria-label="ช่องทางที่ Affiliate แชร์"><thead><tr><th scope="col">ช่องทางที่แชร์</th><th scope="col">ออเดอร์</th><th scope="col">ยอดขาย</th><th scope="col">สัดส่วนยอด</th></tr></thead><tbody>
       ${channels.map(r=>`<tr><th scope="row"><span translate="no">${escapeHtml(r.channel)}</span></th><td>${creatorCount.format(r.orders)}</td><td>${creatorMoney.format(r.salesCents/100)}</td><td>${percent(totals.salesCents>0?r.salesCents/totals.salesCents:null)}</td></tr>`).join('')}</tbody></table></div>`;
     panel.innerHTML=`${title}
-      <p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์</span> ${creatorCount.format(totals.orders)} · <span>ค่าคอมมิชชั่นรวม</span> ${creatorMoney.format(totals.expenseCents/100)} (${percent(totals.costShare)}) · <span>Affiliate</span> ${creatorCount.format(totals.affiliates)}</p>
+      <dl class="file-metrics creator-tiles">${stat('ยอดขายรวม',creatorMoney.format(totals.salesCents/100))}${stat('ออเดอร์',creatorCount.format(totals.orders))}
+      ${stat('ค่าคอมมิชชั่นรวม',creatorMoney.format(totals.expenseCents/100))}${stat('% ค่าคอม',percent(totals.costShare))}${stat('Affiliate',creatorCount.format(totals.affiliates))}</dl>
       ${table}<h3>ช่องทางที่ Affiliate แชร์ลิงก์</h3>${channelTable}
       <p class="meta creator-note"><span>นับออเดอร์ที่ยังไม่สำเร็จด้วย ไม่นับออเดอร์ที่ยกเลิก</span> · <span>ออเดอร์ยกเลิก</span> ${creatorCount.format(totals.cancelledOrders)} · <span>ค่าคอมมิชชั่น = ค่าใช้จ่ายที่ร้านจ่าย รวม VAT</span></p>
       <p class="meta creator-note">ไฟล์ที่ใช้: ${files.map(f=>dateRange(f.from,f.to)).join(', ')}</p>`;

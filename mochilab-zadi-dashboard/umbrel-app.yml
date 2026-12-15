@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.15"
+version: "0.3.16"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  อัปโหลดไฟล์รายชื่อครีเอเตอร์ TikTok (Transaction Analysis Creator List) ได้ในหน้าข้อมูล
-  หน้าการตลาด TikTok มีตารางครีเอเตอร์ทุกคน กรองได้ (มียอดขาย, คนเห็นเยอะแต่ยังไม่มียอด, ได้ตัวอย่างฟรี) เรียงตามยอดขาย ยอดดู หรือ CTR และค้นหาชื่อได้
-  ภาพรวม Affiliate TikTok แสดงครบทุกตัวเลขในไฟล์
+  หน้าข้อมูลมีคู่มือไฟล์ที่รองรับทั้งหมด พร้อมชื่อไฟล์ ที่มา และกติกาการอัปโหลด
+  ปรับหน้าการตลาด: ภาพรวม Affiliate TikTok จัดเป็นกลุ่ม ตารางครีเอเตอร์และ Affiliate Shopee แสดงครบไม่ต้องเลื่อนในกรอบ ตัวเลขไม่ตัดบรรทัด CTR ฐานเล็กแสดงจาง

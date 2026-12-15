@@ -77,6 +77,28 @@ function marketingItem(job) {
     <div class="history-end"><span class="job-mark ${job.active?'complete':job.status==='preview'?'ready':'cancelled'}">
     ${job.active?'ใช้งานอยู่':job.status==='preview'?'รอยืนยัน':'ฉบับก่อนหน้า'}</span>${marketingOriginal(job)}</div></li>`;
 }
+
+// Upload guide: one row per file kind the Data page accepts. Keep it in step with the importers.
+const guideRows=[
+  ['ยอดขาย','TikTok Shop','คำสั่งซื้อทั้งหมด','ทั้งหมด คำสั่งซื้อ-…csv','Seller Center → Orders → Manage orders → แท็บ All → Filter วันที่สร้าง → Export → CSV','ยอดขาย TikTok + ที่มาและครีเอเตอร์'],
+  ['ยอดขาย','Shopee','คำสั่งซื้อ','Order.all.…xlsx','Shopee Seller Centre (ไฟล์คำสั่งซื้อแบบเดิม)','ยอดขาย Shopee'],
+  ['ยอดขาย','ZORT','รายละเอียดเอกสาร','order_detail_….xlsx','ZORT (ไฟล์แบบเดิม)','ยอดขาย Facebook, Lazada, Thaimart'],
+  ['ยอดขาย','EVE AND BOY','รายงานยอดขาย','sales-report-….xlsx','EVE AND BOY (ไฟล์แบบเดิม)','ยอดประมาณการ EVE AND BOY'],
+  ['การตลาด','TikTok Shop','Product Analytics','product_list_….xlsx','Seller Center (ไฟล์แบบเดิม)','การแสดงผล คลิก รายเดือน'],
+  ['การตลาด','Shopee','Shop Stats','….shopee-shop-stats.….xlsx','Shopee Seller Centre (ไฟล์แบบเดิม)','ผู้เข้าชม คลิก รายวัน'],
+  ['Affiliate','Shopee','Seller Conversion Report','SellerConversionReport_….csv','Shopee Affiliate (Seller)','ยอดขายและค่าคอมราย Affiliate'],
+  ['Affiliate','TikTok Shop','Transaction Analysis · Core Metrics','Transaction_Analysis_Core_Metrics_YYYYMMDD-YYYYMMDD.xlsx','Affiliate Center → Transaction Analysis → Export','ภาพรวม Affiliate'],
+  ['Affiliate','TikTok Shop','Transaction Analysis · Creator List','Transaction_Analysis_Creator_List_YYYYMMDD-YYYYMMDD.xlsx','Affiliate Center → Transaction Analysis → รายชื่อครีเอเตอร์ → Export','ตารางครีเอเตอร์'],
+];
+const uploadGuide=()=>`<details class="upload-guide"><summary>ไฟล์ที่รองรับและวิธีหาไฟล์</summary>
+  ${['ยอดขาย','การตลาด','Affiliate'].map(kind=>`<h4>${kind}</h4><ul class="guide-list">${guideRows.filter(row=>row[0]===kind).map(([,platform,report,file,where,use])=>
+    `<li><div class="guide-name"><strong><span translate="no">${platform}</span> · ${report}</strong><code translate="no">${esc(file)}</code></div>
+    <div class="guide-where"><span>${esc(where)}</span><small>ใช้แสดง: ${use}</small></div></li>`).join('')}</ul>`).join('')}
+  <ul class="guide-rules"><li>อัปโหลดเดือนละครั้ง เลือกช่วงวันที่ 1 ถึงวันสุดท้ายของเดือน</li>
+  <li>ไม่ต้องเปลี่ยนชื่อไฟล์ ไฟล์ TikTok Affiliate ใช้ช่วงวันที่จากชื่อไฟล์</li>
+  <li>ไฟล์ยอดขายที่ทับช่วงเดิม ระบบแทนออเดอร์เดิมด้วยเลขออเดอร์ ไม่นับซ้ำ</li>
+  <li>ไฟล์การตลาดและ Affiliate ต้องครอบช่วงเดิมทั้งหมดถึงจะแทนได้ ทับกันบางส่วนระบบจะไม่รับ</li>
+  <li>ยอดขายก่อน 1 ก.ย. 2569 ล็อกเป็นข้อมูลย้อนหลัง อัปโหลดทับไม่ได้</li></ul></details>`;
 export function content({queue=[],history=[],marketingHistory=[],hasMore=false}) {
   const picked=queue.filter(item=>item.selected&&canConfirm(item)).length;
   return `<div class="data-layout"><section class="panel upload-panel" aria-labelledby="upload-title">
@@ -84,8 +106,9 @@ export function content({queue=[],history=[],marketingHistory=[],hasMore=false})
     <div class="drop-target" id="drop-target">
       <strong>ลากไฟล์มาวางที่นี่</strong>
       <label class="upload-button">เลือกไฟล์<input id="pick-files" type="file" accept=".csv,.xlsx" multiple aria-label="เลือกไฟล์ยอดขายหรือการตลาด"></label>
-      <small>ยอดขาย Shopee, TikTok Shop, ZORT, EVE AND BOY · การตลาด TikTok Product Analytics และ Shopee Shop Stats · สูงสุด 8 MB ต่อไฟล์</small>
+      <small>.csv หรือ .xlsx · สูงสุด 8 MB ต่อไฟล์ · ระบบแยกชนิดไฟล์ให้เอง</small>
     </div>
+    ${uploadGuide()}
     ${queue.length?`<div class="queue-head"><h3>ตรวจไฟล์ก่อนนำเข้า</h3><button id="confirm-jobs" type="button" ${picked?'':'disabled'}>นำเข้า ${n.format(picked)} ไฟล์</button></div>
     <div class="queue">${queue.map(queueCard).join('')}</div>`:''}
     </section><section class="panel history-panel" aria-labelledby="history-title">
