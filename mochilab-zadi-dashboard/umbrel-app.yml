@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.17"
+version: "0.3.18"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  หน้าข้อมูลมีแผง "ข้อมูลครบถึงไหน" บอกว่ายอดขาย การตลาด และ Affiliate ถึงวันไหน แยกรายเดือนว่าครบ ไม่ครบ ขาด หรือยังไม่อัป
-  พร้อมรายการไฟล์ที่ต้องเติม และเตือนเมื่อข้อมูลช้ากว่า 7 วันหรือแต่ละแหล่งถึงไม่เท่ากัน
+  แผง "ข้อมูลครบถึงไหน" ไม่เตือนผิดเมื่อช่วงไหนไม่มีออเดอร์จริง เช่น TikTok สัปดาห์แรกของเดือน
+  ใช้ข้อมูล ZORT ยืนยัน: วันที่ ZORT ไม่มีออเดอร์ของช่องทางนั้นนับว่าครบ ส่วนวันที่ ZORT มีออเดอร์แต่ไฟล์ไม่มีจะขึ้นว่าไม่ครบเสมอ

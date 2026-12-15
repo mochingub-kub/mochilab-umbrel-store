@@ -42,8 +42,24 @@ function gaps(ranges,from,to){
 
 // One row: month cells from the first month with data to the current month.
 // tolerance: uncovered days per month that still count as full (sales files end on the last order day).
-function row(key,label,ranges,{months,today,tolerance=0}){
-  const merged=merge(ranges);
+// Days that ZORT covers but where ZORT has no order for this channel: the shop sold nothing there,
+// so a platform file without those days is not missing them. Days where ZORT has orders stay missing.
+function quietRanges(own,zortSpan,busyDays){
+  const ownMerged=merge(own),out=[];
+  for(const span of zortSpan) for(const gap of gaps(ownMerged,span.from,span.to)){
+    let start=null;
+    for(let day=gap.from;day<=gap.to;day=add(day,1)){
+      if(!busyDays.has(day)){ if(!start) start=day; }
+      else if(start){ out.push({from:start,to:add(day,-1)}); start=null; }
+    }
+    if(start) out.push({from:start,to:gap.to});
+  }
+  return out;
+}
+
+function row(key,label,ranges,{months,today,tolerance=0,quiet=[],busy=null}){
+  const merged=merge([...ranges,...quiet]);
+  const quietMerged=merge(quiet);
   const first=merged[0]?.from??null;
   const latest=merged.at(-1)?.to??null;
   const yesterday=add(today,-1);
@@ -58,8 +74,12 @@ function row(key,label,ranges,{months,today,tolerance=0}){
     const expected=days(start,until),covered=coveredDays(merged,start,until);
     const missing=gaps(merged,start,until);
     const current=end>=today;
-    const state=covered===0?(current?'pending':'missing'):expected-covered<=tolerance?'full':current?'current':'partial';
-    cells[month]={state,expected,covered,missing};
+    // A missing day on which ZORT has orders for this channel is a proven gap: no tolerance.
+    const proven=busy?missing.reduce((n,g)=>{let k=0;for(let d=g.from;d<=g.to;d=add(d,1)) if(busy.has(d)) k++;return n+k;},0):0;
+    const state=covered===0?(current?'pending':'missing'):expected-covered<=tolerance&&!proven?'full':current?'current':'partial';
+    const silent=gaps(merge(ranges),start,until).flatMap(g=>quietMerged.filter(q=>q.to>=g.from&&q.from<=g.to)
+      .map(q=>({from:q.from>g.from?q.from:g.from,to:q.to<g.to?q.to:g.to})));
+    cells[month]={state,expected,covered,missing,...(silent.length?{quiet:silent}:{})};
   }
   return {key,label,first,latest,cells};
 }
@@ -77,11 +97,14 @@ export function dataCoverage(db,{today=bangkokToday()}={}){
   const ctx={months,today};
   const archive=archiveStart?[{from:archiveStart,to:cutoff}]:[];
   const sales=(source)=>batches.filter(b=>b.source===source);
+  const zortSpan=merge(sales('zort'));
+  const busy=channel=>new Set(table('source_orders')?db.prepare("SELECT DISTINCT day FROM source_orders WHERE source='zort' AND channel=?").all(channel).map(r=>r.day):[]);
+  const evidence=(source,channel)=>{const days=busy(channel);return {quiet:quietRanges([...archive,...sales(source)],zortSpan,days),busy:days};};
   const market=(platform)=>periods.filter(p=>p.platform===platform);
   const groups=[
     {key:'sales',title:'ยอดขาย',rows:[
-      row('shopee','Shopee',[...archive,...sales('shopee')],{...ctx,tolerance:3}),
-      row('tiktok','TikTok Shop',[...archive,...sales('tiktok')],{...ctx,tolerance:5}),
+      row('shopee','Shopee',[...archive,...sales('shopee')],{...ctx,tolerance:3,...evidence('shopee','Shopee')}),
+      row('tiktok','TikTok Shop',[...archive,...sales('tiktok')],{...ctx,tolerance:5,...evidence('tiktok','TikTok')}),
       row('zort','ZORT · Facebook, Lazada, Thaimart',[...archive,...sales('zort')],{...ctx,tolerance:5}),
       row('eve','EVE AND BOY',sales('eve'),{...ctx,tolerance:3})]},
     {key:'marketing',title:'การตลาด',rows:[

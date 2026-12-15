@@ -107,7 +107,10 @@ const monthLabel=m=>`${thMonths[Number(m.slice(5,7))-1]} ${String(Number(m.slice
 const span=g=>g.from===g.to?shortDay(g.from):g.from.slice(0,7)===g.to.slice(0,7)?`${Number(g.from.slice(8,10))}–${shortDay(g.to)}`:`${shortDay(g.from)} – ${shortDay(g.to)}`;
 const cellText={full:'ครบ',partial:'ไม่ครบ',current:'ไม่ครบ',missing:'ขาด',pending:'ยังไม่อัป',locked:'ล็อก',none:''};
 function coverageCell(cell,extra=''){
-  const detail=cell.orders!=null?`${n.format(cell.known)} / ${n.format(cell.orders)} ออเดอร์`:cell.missing?.length?'ขาด '+cell.missing.map(span).join(', '):'';
+  const parts=cell.orders!=null?[`${n.format(cell.known)} / ${n.format(cell.orders)} ออเดอร์`]:[
+    ...(cell.missing?.length?['ขาด '+cell.missing.map(span).join(', ')]:[]),
+    ...(cell.quiet?.length?['ไม่มีออเดอร์ '+cell.quiet.map(span).join(', ')+' (ZORT ยืนยัน)']:[])];
+  const detail=parts.join(' · ');
   return `<td class="cov cov-${cell.state}${extra?' cov-old':''}"${detail?` title="${esc(detail)}"`:''}><span>${cellText[cell.state]??''}</span></td>`;
 }
 function coveragePanel(coverage){
@@ -135,7 +138,7 @@ function coveragePanel(coverage){
         ${group.rows.map(row=>`<tr><th scope="row"${row.key==='tiktok-source'?'':' translate="no"'}>${esc(row.label)}<small class="cov-latest-sm">${row.latest?'ล่าสุด '+shortDay(row.latest):''}</small></th><td class="cov-latest">${row.latest?shortDay(row.latest):'—'}</td>${months.map((m,i)=>coverageCell(row.cells[m],old(i))).join('')}</tr>`).join('')}</tbody>`).join('')}
     </table></div>
     <details class="cov-todo"${todo.length?'':' hidden'}><summary>ต้องเติม ${n.format(todo.length)} รายการ</summary><ul>${todo.join('')}</ul></details>
-    <p class="meta cov-legend"><span class="cov-key cov-full">ครบ</span><span class="cov-key cov-partial">ไม่ครบ</span><span class="cov-key cov-missing">ขาด</span><span class="cov-key cov-pending">ยังไม่อัป</span><span>ยอดขายนับจากวันที่มีออเดอร์ในไฟล์ วันที่ไม่มีออเดอร์ช่วงต้นหรือท้ายเดือนจึงยังนับว่าครบ</span></p>
+    <p class="meta cov-legend"><span class="cov-key cov-full">ครบ</span><span class="cov-key cov-partial">ไม่ครบ</span><span class="cov-key cov-missing">ขาด</span><span class="cov-key cov-pending">ยังไม่อัป</span><span>ยอดขายนับจากวันที่มีออเดอร์ในไฟล์ วันที่ ZORT ไม่มีออเดอร์ของช่องทางนั้นเลยนับว่าครบ (ไม่มีขาย)</span></p>
   </section>`;
 }
 export function content({queue=[],history=[],marketingHistory=[],hasMore=false,coverage=null}) {
