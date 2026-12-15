@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 
 const runtime = process.env.ZADI_RUNTIME ?? new URL('../app', import.meta.url).pathname;
 const base = 'file://' + runtime.replace(/\/$/, '') + '/';
-const {parseAffiliate, looksLikeAffiliateCsv, shopeeAffiliateReport, tiktokAffiliateSummary} = await import(new URL('phase4/affiliate.mjs', base));
+const {parseAffiliate, looksLikeAffiliateCsv, shopeeAffiliateReport, tiktokAffiliateSummary, tiktokCreatorList} = await import(new URL('phase4/affiliate.mjs', base));
 const XLSX = createRequire(new URL('package.json', base))('xlsx');
 
 const head = ['export_order_id','export_order_status','export_verified_status','export_order_time','export_order_completed_time','export_conversion_completed_time','export_item_id','export_item_name','export_model_id','export_l1_global_category','export_l2_global_category','export_l3_global_category','export_promotion_id','export_price(฿)','export_qty','export_affiliate_name','export_affiliate_username','export_linked_mcn','export_attr_comm_id','export_campaign_partner','export_campaign_type_title','export_purchase_value(฿)','export_refund_amount(฿)','export_order_type','export_item_brand_comm(฿)','export_item_brand_comm_aff(฿)','export_item_brand_comm_rate_aff','export_item_brand_comm_mcn(฿)','export_item_brand_comm_rate_mcn','export_order_brand_comm(฿)','export_order_brand_comm_aff(฿)','export_order_brand_comm_mcn(฿)','export_item_note','export_channel','export_expense(฿)','export_deduction_status','export_deduction_method','export_deduction_time'];
@@ -60,6 +60,31 @@ test('TikTok affiliate summary XLSX takes its period from the file name', () => 
   db.prepare("INSERT INTO marketing_periods VALUES('TikTok Affiliate','2026-12-01','2026-12-14','t1')").run();
   assert.equal(tiktokAffiliateSummary(db, {from: '2026-12-01', to: '2026-12-31'})[0].inside, true);
   assert.equal(tiktokAffiliateSummary(db, {from: '2026-12-05', to: '2026-12-31'})[0].inside, false);
+});
+
+test('TikTok creator list XLSX keeps one row per creator and adds files inside the range', () => {
+  const head = ['ชื่อครีเอเตอร์','GMV จากครีเอเตอร์','GMV ที่มาจาก LIVE ของครีเอเตอร์','GMV ที่มาจากวิดีโอของแอฟฟิลิเอต','การคืนเงิน','คำสั่งซื้อที่ระบุแหล่งที่มา','CTOR','วิดีโอ','เนื้อหาจากสินค้าตัวอย่างทั้งหมด','ตัวอย่างสินค้าที่จัดส่งแล้ว','CTR','ยอดการแสดงผลสินค้า','ยอดการดูวิดีโอ','ค่าคอมมิชชั่นโดยประมาณ'];
+  const make = rows => { const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([head, head.map(() => 'คำอธิบาย'), ...rows]), 'Sheet 1'); return XLSX.write(book, {type: 'array', bookType: 'xlsx'}); };
+  const first = parseAffiliate(make([
+    ['alice','฿1,000.00','฿0.00','฿1,000.00','฿100.00','4','2%','1','1','1','10%','2000','1500','฿150.00'],
+    ['bob','฿0.00','฿0.00','฿0.00','฿0.00','0','0%','0','0','0','0%','0','0','฿0.00']]), 'Transaction_Analysis_Creator_List_20261201-20261207.xlsx');
+  assert.equal(first.platform, 'TikTok Creators');
+  assert.deepEqual(first.creators[0], {creator: 'alice', gmvCents: 100000, liveGmvCents: 0, videoGmvCents: 100000, refundCents: 10000, orders: 4, ctor: 0.02, videos: 1, sampleContent: 1, samples: 1, ctr: 0.1, impressions: 2000, videoViews: 1500, commissionCents: 15000});
+  const second = parseAffiliate(make([['alice','฿500.00','฿500.00','฿0.00','฿0.00','1','1%','0','0','0','5%','2000','0','฿50.00']]), 'Transaction_Analysis_Creator_List_20261208-20261214.xlsx');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE marketing_imports(id TEXT, report TEXT, created TEXT);
+    CREATE TABLE marketing_periods(platform TEXT, date_from TEXT, date_to TEXT, id TEXT);`);
+  for (const [id, report] of [['c1', first], ['c2', second]]) {
+    db.prepare('INSERT INTO marketing_imports VALUES(?,?,?)').run(id, JSON.stringify(report), '2026-12-15');
+    db.prepare("INSERT INTO marketing_periods VALUES('TikTok Creators',?,?,?)").run(report.from, report.to, id);
+  }
+  const both = tiktokCreatorList(db, {from: '2026-12-01', to: '2026-12-14'});
+  const alice = both.rows.find(r => r.creator === 'alice');
+  assert.deepEqual({inside: both.inside, gmv: alice.gmvCents, orders: alice.orders, impressions: alice.impressions, clicks: alice.clicks, ctr: alice.ctr},
+    {inside: true, gmv: 150000, orders: 5, impressions: 4000, clicks: 300, ctr: 0.075});
+  const partial = tiktokCreatorList(db, {from: '2026-12-10', to: '2026-12-31'});
+  assert.deepEqual({inside: partial.inside, files: partial.files}, {inside: false, files: [{from: '2026-12-08', to: '2026-12-14'}]});
+  assert.equal(tiktokCreatorList(db, {from: '2027-01-01', to: '2027-01-31'}), null);
 });
 
 test('Other marketing and order files are not taken as affiliate files', () => {

@@ -1,5 +1,5 @@
 import {creatorReport,indexAttribution} from './attribution.mjs';
-import {shopeeAffiliateReport,tiktokAffiliateSummary} from './affiliate.mjs';
+import {shopeeAffiliateReport,tiktokAffiliateSummary,tiktokCreatorList} from './affiliate.mjs';
 import {readFileSync} from 'node:fs';
 import {Marketing,MarketingError} from './marketing.mjs';
 import {campaignCalendar,campaignCatalog,campaignDetail,saveCampaign,archiveCampaign} from './campaigns.mjs';
@@ -79,7 +79,7 @@ export function analyticsRoute(db,marketing,store) {
         indexAttribution(db);
         return json(res,200,readSnapshot(db,()=>{
           const report=creatorReport(db,url);
-          return {...report,affiliate:tiktokAffiliateSummary(db,report.period)};
+          return {...report,affiliate:tiktokAffiliateSummary(db,report.period),creatorList:tiktokCreatorList(db,report.period)};
         }));
       }
       if(url.pathname==='/api/shopee-affiliates'&&req.method==='GET'){

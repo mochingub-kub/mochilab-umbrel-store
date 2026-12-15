@@ -19,8 +19,8 @@ const marketingOriginal=job=>`<a class="job-link" href="/api/marketing-imports/$
 
 function marketingCard(item) {
   const {job,duplicate}=item;
-  const affiliate=/ Affiliate$/.test(job.platform);
-  const report='/growth/analytics?'+new URLSearchParams({platform:job.platform.replace(/ Affiliate$/,''),from:job.from,to:job.to});
+  const affiliate=/ (Affiliate|Creators)$/.test(job.platform);
+  const report='/growth/analytics?'+new URLSearchParams({platform:job.platform.replace(/ (Affiliate|Creators)$/,''),from:job.from,to:job.to});
   return `<article class="upload-preview"><div class="preview-head"><div>${title(job)}
     <p class="meta">การตลาด · ${esc(job.platform)} · ${range(job)} · ${esc(job.basis)}</p></div>${mark(job,duplicate)}</div>
     <dl class="file-metrics"><div><dt>${affiliate?'ยอดขายจาก Affiliate':'ยอดตามแพลตฟอร์ม'}</dt><dd>${esc(money(job.summary.gmvCents))}</dd></div>
