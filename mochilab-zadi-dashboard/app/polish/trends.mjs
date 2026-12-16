@@ -1,7 +1,7 @@
 import {trendAxis} from './trend-scale.mjs';
 import {money} from './money.mjs';
 
-const channelColors={Shopee:'#f97316',TikTok:'#0d9488',Facebook:'#2563eb','EVE AND BOY':'#db2777',Lazada:'#7c3aed',Thaimart:'#ca8a04',Other:'#71717a'};
+const channelColors={Shopee:'#f97316',TikTok:'#0d9488',Facebook:'#2563eb','EVE AND BOY':'#db2777',Lazada:'#7c3aed',Thaimart:'#ca8a04',LINE:'#06c755',Other:'#71717a'};
 const channelName=name=>name==='TikTok'?'TikTok Shop':name;
 const estimate='EVE AND BOY';
 const color=name=>channelColors[name]??'var(--brand)';

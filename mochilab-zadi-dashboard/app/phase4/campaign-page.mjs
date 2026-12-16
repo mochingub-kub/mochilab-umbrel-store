@@ -7,7 +7,7 @@ import {money} from '/polish/money.mjs';
 import {esc} from '/phase3/data-view.mjs';
 
 const channels=[['Shopee','Shopee'],['TikTok','TikTok Shop'],['Facebook','Facebook'],['Lazada','Lazada'],
-  ['Thaimart','Thaimart'],['EVE AND BOY','EVE AND BOY'],['Other','อื่น ๆ']];
+  ['Thaimart','Thaimart'],['LINE','LINE'],['EVE AND BOY','EVE AND BOY'],['Other','อื่น ๆ']];
 const channelName=value=>channels.find(([key])=>key===value)?.[1]??value;
 const weekday=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
 const monthTitle=new Intl.DateTimeFormat('th-TH',{month:'long',year:'numeric',timeZone:'UTC'});

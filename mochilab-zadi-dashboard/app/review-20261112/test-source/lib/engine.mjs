@@ -34,6 +34,8 @@ export function channelFor(value) {
   if (v.includes('facebook')) return 'Facebook';
   if (v.includes('lazada')) return 'Lazada';
   if (v.replace(/\s+/g, '') === 'thaimart') return 'Thaimart';
+  // ZORT names the channel 'LINE OA <shop>' or 'LINE'. Words such as 'online' must not match.
+  if (/^line(?:\s|$)/.test(v)) return 'LINE';
   return 'Other';
 }
 // ZORT payment status (owner, 2026-12-15): a ZORT-channel order is a sale only when fully paid.

@@ -82,7 +82,7 @@ function marketingItem(job) {
 const guideRows=[
   ['ยอดขาย','TikTok Shop','คำสั่งซื้อทั้งหมด','ทั้งหมด คำสั่งซื้อ-…csv','Seller Center → Orders → Manage orders → แท็บ All → Filter วันที่สร้าง → Export → CSV','ยอดขาย TikTok + ที่มาและครีเอเตอร์'],
   ['ยอดขาย','Shopee','คำสั่งซื้อ','Order.all.…xlsx','Shopee Seller Centre (ไฟล์คำสั่งซื้อแบบเดิม)','ยอดขาย Shopee'],
-  ['ยอดขาย','ZORT','รายละเอียดเอกสาร','order_detail_….xlsx','ZORT (ไฟล์แบบเดิม)','ยอดขาย Facebook, Lazada, Thaimart'],
+  ['ยอดขาย','ZORT','รายละเอียดเอกสาร','order_detail_….xlsx','ZORT (ไฟล์แบบเดิม)','ยอดขาย Facebook, LINE, Lazada, Thaimart'],
   ['ยอดขาย','EVE AND BOY','รายงานยอดขาย','sales-report-….xlsx','EVE AND BOY (ไฟล์แบบเดิม)','ยอดประมาณการ EVE AND BOY'],
   ['การตลาด','TikTok Shop','Product Analytics','product_list_….xlsx','Seller Center (ไฟล์แบบเดิม)','การแสดงผล คลิก รายเดือน'],
   ['การตลาด','Shopee','Shop Stats','….shopee-shop-stats.….xlsx','Shopee Seller Centre (ไฟล์แบบเดิม)','ผู้เข้าชม คลิก รายวัน'],

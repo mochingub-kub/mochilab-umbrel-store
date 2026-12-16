@@ -1,7 +1,7 @@
 import {eveFacts,EveOverlapError} from './eve.mjs';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { calculate, aggregate, DEFAULT_RULES, validateSalesReversals, CHANNELS } from '../review-20261112/test-source/lib/engine.mjs';
+import { calculate, aggregate, DEFAULT_RULES, validateSalesReversals, CHANNELS, ZORT_CHANNELS, channelFor } from '../review-20261112/test-source/lib/engine.mjs';
 import { readZortCatalog } from './catalog.mjs';
 import { SKU_MASTER } from '../review-20261112/test-source/lib/sku-master.mjs';
 import { parseSalesFile, applyShippingBasis, explainReversalError } from './sales-file.mjs';
@@ -28,6 +28,17 @@ export function migrateStatusRules(rules) {
   if (done.includes(FACEBOOK_TRANSFER_MIGRATION)) return null;
   return {...rules,statusMigrations:[...done.filter(id=>id!=='facebook-transfer-unpaid'),FACEBOOK_TRANSFER_MIGRATION],
     statuses:rules.statuses.map(row=>isDeepStrictEqual(row,legacyFacebookTransfer)||isDeepStrictEqual(row,unpaidFacebookTransfer)?{...paidFacebookTransfer}:row)};
+}
+
+// LINE became a ZORT sales channel in v0.3.24 (owner, 2026-12-16). Saved rules get the same ZORT
+// status rows as Facebook, once. Rows that the owner already set for LINE stay as they are.
+export const LINE_CHANNEL_MIGRATION='line-channel-statuses';
+export function migrateLineStatuses(rules) {
+  const done=Array.isArray(rules.statusMigrations)?rules.statusMigrations:[];
+  if (done.includes(LINE_CHANNEL_MIGRATION)) return null;
+  const has=new Set(rules.statuses.filter(row=>row.channel==='LINE').map(row=>row.status));
+  const added=DEFAULT_RULES.statuses.filter(row=>row.channel==='LINE'&&!has.has(row.status)).map(row=>({...row}));
+  return {...rules,statusMigrations:[...done,LINE_CHANNEL_MIGRATION],statuses:[...rules.statuses,...added]};
 }
 
 function groups(rows, key) {
@@ -84,7 +95,9 @@ export class StoreCore {
     // A failed rebuild rolls the migration back. The app still starts with the saved rules.
     try { this.write(() => {
       const { revision, rules } = this.currentRules();
-      const next = migrateStatusRules(rules);
+      const facebook = migrateStatusRules(rules);
+      const line = migrateLineStatuses(facebook ?? rules);
+      const next = line ?? facebook;
       // Write only when a row changes, so other databases keep their revision.
       if (!next || isDeepStrictEqual(rules.statuses,next.statuses)) return;
       this.db.prepare('INSERT INTO rules_history VALUES (?,?)').run(revision+1,JSON.stringify(next));
@@ -92,6 +105,34 @@ export class StoreCore {
       // Rebuild covers live days only. Archive days before the cutoff stay locked.
       this.rebuild({ rulesChanged: true });
     }); } catch (error) { console.error('Status rule migration skipped:', error.message); }
+    // ZORT orders saved as 'Other' before their channel was known (for example LINE before v0.3.24)
+    // move to that channel, so a saved upload counts without a new import.
+    try { this.write(() => { if (this.#reclassifyZortOrders()) this.rebuild(); }); }
+    catch (error) { console.error('ZORT channel update skipped:', error.message); }
+  }
+
+  #reclassifyZortOrders() {
+    const { rules } = this.currentRules();
+    const aliases=new Map((rules.sourceChannels??[]).map(({alias,channel})=>[alias.toLowerCase(),channel]));
+    const rows=this.db.prepare("SELECT id,order_id,metadata FROM source_orders WHERE source='zort' AND channel='Other'").all();
+    const lines=this.db.prepare('SELECT position,payload FROM source_lines WHERE order_id=? ORDER BY position');
+    const taken=this.db.prepare("SELECT 1 FROM source_orders WHERE source='zort' AND channel=? AND order_id=?");
+    const moveOrder=this.db.prepare('UPDATE source_orders SET channel=?,metadata=? WHERE id=?');
+    const moveLine=this.db.prepare('UPDATE source_lines SET payload=? WHERE order_id=? AND position=?');
+    let moved=0;
+    for (const row of rows) {
+      const saved=lines.all(row.id).map(line=>({position:line.position,line:JSON.parse(line.payload)}));
+      const source=saved[0]?.line.sourceChannel;
+      if (typeof source!=='string'||!source) continue;
+      const channel=channelFor(aliases.get(source.toLowerCase())??source);
+      // A later import of the same order under the new channel already holds it.
+      if (!ZORT_CHANNELS.includes(channel)||taken.get(channel,row.order_id)) continue;
+      const order=JSON.parse(row.metadata);
+      moveOrder.run(channel,JSON.stringify({...order,channel,...(order.key?{key:'zort|'+channel+'|'+row.order_id}:{})}),row.id);
+      for (const {position,line} of saved) moveLine.run(JSON.stringify({...line,channel}),row.id,position);
+      moved++;
+    }
+    return moved;
   }
 
   write(work) {
