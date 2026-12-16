@@ -266,7 +266,10 @@ export const EN={
 'ยอดนี้นับจากไฟล์ออเดอร์ทีละเลขออเดอร์ จึงไม่เท่ากับยอดตามแพลตฟอร์มในแท็บภาพรวม ซึ่ง TikTok นับรายสินค้า รวมออเดอร์ที่ยกเลิกภายหลัง':'These sales count each order once from the order files, so they differ from platform sales on Overview, which TikTok counts per product, including orders cancelled later',
 'ข้อมูลจากไฟล์':'From file','ข้อมูลถึง':'Data through','เดือนของข้อมูล TikTok':'TikTok data month',
 'ยังไม่มีไฟล์รายชื่อครีเอเตอร์ของเดือนนี้ ดาวน์โหลดได้จาก TikTok Seller Center (Affiliate) แล้วอัปโหลดในหน้าข้อมูล':'No creator list file for this month yet. Download it from TikTok Seller Center (Affiliate) and upload it on the Data page',
-'เปลี่ยนหน้า':'Pages','หน้าก่อนหน้า':'Previous page','หน้าถัดไป':'Next page'
+'เปลี่ยนหน้า':'Pages','หน้าก่อนหน้า':'Previous page','หน้าถัดไป':'Next page',
+'การแสดงผลสินค้า':'Product impressions','ตัวอย่างสินค้า':'Samples','คืนเงิน':'refund','ส่ง':'sent','โพสต์':'posted','ไลฟ์':'LIVE',
+'ค้นหาชื่อครีเอเตอร์':'Search creator name','คลิกลิงก์สินค้า (ประมาณ)':'Product link clicks (est.)',
+'CTR = คลิกลิงก์สินค้า / ยอดการแสดงผลสินค้า (สีจาง = ฐานต่ำกว่า 1,000 ครั้ง)':'CTR = product link clicks / product impressions (faded = base under 1,000)','ฐานต่ำกว่า 1,000 ครั้ง':'Base under 1,000'
 };
 
 // Formats from Intl 'th-TH' and short labels that only match a whole text node.
