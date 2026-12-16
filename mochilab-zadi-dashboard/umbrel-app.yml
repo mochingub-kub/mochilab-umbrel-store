@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.21"
+version: "0.3.22"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  ออเดอร์ Facebook (และช่องทางที่มาจาก ZORT) นับยอดขายตามช่อง "สถานะการชำระเงิน" ในไฟล์ ZORT: นับเมื่อ "ชำระครบ" หรือ "ชำระเกิน" เท่านั้น
-  ออเดอร์ที่ยังไม่ชำระครบจะขึ้นใน "รายการตรวจสอบ" และเข้ายอดเองเมื่อนำเข้าไฟล์ใหม่ที่ชำระครบแล้ว ไฟล์เก่าที่ไม่มีช่องนี้ยังนับตามสถานะรายการเหมือนเดิม
+  หน้าการตลาด TikTok แยกเป็น 3 แท็บ: ภาพรวม (เลือกเป็นเดือน และบอกว่าข้อมูลถึงวันไหน) ยอดตามที่มา (เลือกช่วงวันที่ได้ และบอกว่าไฟล์ออเดอร์ถึงวันไหน) และครีเอเตอร์ Affiliate (หน้าละ 10 ชื่อ มีปุ่มเปลี่ยนหน้า)
+  เพิ่มคำอธิบายว่าทำไมยอดตามที่มาไม่เท่ากับยอดตามแพลตฟอร์มของ TikTok
