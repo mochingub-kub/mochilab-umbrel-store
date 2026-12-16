@@ -13,18 +13,38 @@ const creatorMoney=new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB
 const creatorCount=new Intl.NumberFormat('th-TH');
 const viaNames={'Product cards':'การ์ดสินค้า',LIVE:'LIVE',Videos:'วิดีโอ',Showcase:'Showcase',Other:'อื่น ๆ'};
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shortDay=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',timeZone:'UTC'});
+const monthName=new Intl.DateTimeFormat('th-TH',{month:'short',year:'2-digit',timeZone:'UTC'});
+const day=iso=>iso?shortDay.format(new Date(iso+'T00:00:00Z')):'';
+const monthLast=month=>{const end=new Date(month+'-01T00:00:00Z');end.setUTCMonth(end.getUTCMonth()+1,0);return end.toISOString().slice(0,10);};
+export const tiktokSections={overview:'ภาพรวม',sources:'ยอดตามที่มา',creators:'ครีเอเตอร์ Affiliate'};
+// TikTok marketing files come as one file per month. A month runs from its first to its last file day.
+export function marketingMonths(periods=[]){
+  const months=new Map();
+  for(const {from,to} of periods){
+    if(from.slice(0,7)!==to.slice(0,7)) continue;
+    const month=from.slice(0,7),row=months.get(month);
+    months.set(month,row?{month,from:from<row.from?from:row.from,to:to>row.to?to:row.to}:{month,from,to});
+  }
+  return [...months.values()].sort((a,b)=>b.month.localeCompare(a.month))
+    .map(row=>({...row,label:monthName.format(new Date(row.month+'-01T00:00:00Z')),complete:row.from===row.month+'-01'&&row.to===monthLast(row.month),
+      reach:row.from===row.month+'-01'?'ถึง '+day(row.to):day(row.from)+' – '+day(row.to)}));
+}
+const sectionTitle=(title,lines)=>`<h2>${title}</h2>${lines.filter(Boolean).map(line=>`<p class="meta data-asof">${line}</p>`).join('')}`;
+
 let creatorRequest=0;
-// TikTok sales by order source and creator (KOL/KOC), from the TikTok order export.
-async function drawCreators(root,period,signal){
+// TikTok sales by order source and creator (KOL/KOC), from the TikTok order export. Any date range.
+async function drawSources(host,period,signal){
   const id=++creatorRequest;
+  const title='ยอดขาย TikTok ตามที่มาและครีเอเตอร์';
   const panel=document.createElement('section');
   panel.className='panel detail-panel creator-panel';
-  panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="meta">กำลังโหลด</p>';
-  (root.querySelector('.marketing-breakdown')??root).before(panel);
+  panel.innerHTML=sectionTitle(title,['กำลังโหลด']);
+  host.replaceChildren(panel);
   try{
     const data=await request('/api/tiktok-creators?'+new URLSearchParams({from:period.from,to:period.to}));
     if(signal.aborted||id!==creatorRequest) return;
-    const {rows,totals}=data;
+    const {rows,totals,latestDay}=data;
     const unknown=rows.find(row=>row.via===null);
     const known=rows.filter(row=>row.via!==null);
     const share=cents=>totals.salesCents>0?Math.round(cents/totals.salesCents*1000)/10+'%':'—';
@@ -37,21 +57,45 @@ async function drawCreators(root,period,signal){
       '<p class="trend-note">ยังไม่มีออเดอร์ TikTok ในช่วงนี้</p>';
     const notes=[
       'ยอดขายนับเฉพาะออเดอร์ที่มียอดและไม่ถูกยกเลิก · ตัวอย่างฟรี = ออเดอร์ ฿0 (ส่งตัวอย่างให้ครีเอเตอร์)',
+      'ยอดนี้นับจากไฟล์ออเดอร์ทีละเลขออเดอร์ จึงไม่เท่ากับยอดตามแพลตฟอร์มในแท็บภาพรวม ซึ่ง TikTok นับรายสินค้า รวมออเดอร์ที่ยกเลิกภายหลัง',
       unknown?'ไม่ทราบที่มา = ออเดอร์ที่ยังไม่มีไฟล์คำสั่งซื้อ TikTok ที่มีคอลัมน์ Order Channel ให้อัปโหลดไฟล์คำสั่งซื้อจาก TikTok Seller Center ช่วงเดียวกันเพื่อเติมที่มา':''
     ].filter(Boolean);
-    panel.innerHTML=`<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2>
-      ${rows.length?`<p class="meta"><span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}</p>`:''}
-      ${body}${rows.length?notes.map(note=>`<p class="meta creator-note">${note}</p>`).join(''):''}`;
-    let last=panel;
+    const reach=latestDay?`<span>ข้อมูลออเดอร์ TikTok ถึง</span> ${escapeHtml(day(latestDay))}${latestDay<period.to?' · <span>หลังจากนั้นยังไม่ได้อัปโหลดไฟล์ออเดอร์</span>':''}`:'';
+    panel.innerHTML=sectionTitle(title,[`${escapeHtml(dateRange(period.from,period.to))}${reach?' · '+reach:''}`,
+      rows.length?`<span>ยอดขายรวม</span> ${creatorMoney.format(totals.salesCents/100)} · <span>ออเดอร์ที่มียอด</span> ${creatorCount.format(totals.orders)} · <span>ครีเอเตอร์</span> ${creatorCount.format(totals.creators)}`:''])+
+      body+(rows.length?notes.map(note=>`<p class="meta creator-note">${note}</p>`).join(''):'');
+  }catch(error){
+    if(!signal.aborted&&id===creatorRequest) panel.innerHTML=sectionTitle(title,[])+'<p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
+  }
+}
+
+// TikTok affiliate creators for one calendar month. The creator files have their own period, so the
+// month picker decides which files count and the heading says how far they reach.
+async function drawCreatorSection(host,month,signal){
+  const id=++creatorRequest;
+  const title='ครีเอเตอร์ Affiliate TikTok';
+  const panel=document.createElement('section');
+  panel.className='panel detail-panel creator-panel creator-list';
+  panel.innerHTML=sectionTitle(title,['กำลังโหลด']);
+  host.replaceChildren(panel);
+  try{
+    const data=await request('/api/tiktok-creators?'+new URLSearchParams({from:month+'-01',to:monthLast(month)}));
+    if(signal.aborted||id!==creatorRequest) return;
+    const list=data.creatorList;
+    if(!list&&!data.affiliate?.length){
+      panel.innerHTML=sectionTitle(title,[])+'<p class="trend-note">ยังไม่มีไฟล์รายชื่อครีเอเตอร์ของเดือนนี้ ดาวน์โหลดได้จาก TikTok Seller Center (Affiliate) แล้วอัปโหลดในหน้าข้อมูล</p>';
+      return;
+    }
+    host.replaceChildren();
     for(const file of data.affiliate??[]){
       const section=document.createElement('section');
       section.className='panel detail-panel creator-panel affiliate-totals';
       section.innerHTML=affiliateTotals(file);
-      last.after(section);last=section;
+      host.append(section);
     }
-    if(data.creatorList) drawCreatorList(last,data.creatorList);
+    if(list) drawCreatorList(host,list);
   }catch(error){
-    if(!signal.aborted&&id===creatorRequest) panel.innerHTML='<h2>ยอดขาย TikTok ตามที่มาและครีเอเตอร์</h2><p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
+    if(!signal.aborted&&id===creatorRequest) panel.innerHTML=sectionTitle(title,[])+'<p class="report-empty">'+escapeHtml(error.message||'โหลดรายงานไม่สำเร็จ')+'</p>';
   }
 }
 
@@ -83,13 +127,19 @@ const creatorViews={
   all:{label:'ทั้งหมด',test:()=>true}};
 const creatorSorts={gmvCents:'ยอดขาย',videoViews:'ยอดดูวิดีโอ',impressions:'ยอดการแสดงผลสินค้า',ctr:'CTR',sampleContent:'คอนเทนต์จากตัวอย่าง',videos:'จำนวนวิดีโอ'};
 // Every creator in the TikTok Affiliate creator list, with filters, sort and search in the browser.
-function drawCreatorList(after,list){
+const pageSize=10;
+// Page numbers around the current page: 1 … 4 5 6 … 20
+function pageNumbers(page,pages){
+  const wanted=[...new Set([1,page-1,page,page+1,pages])].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b);
+  return wanted.flatMap((n,i)=>i&&n-wanted[i-1]>1?['…',n]:[n]);
+}
+function drawCreatorList(host,list){
   const section=document.createElement('section');
   section.className='panel detail-panel creator-panel creator-list';
-  after.after(section);
+  host.append(section);
   const rows=list.rows;
   const sum=key=>rows.reduce((total,row)=>total+(row[key]??0),0);
-  let view='active',sort='gmvCents',query='',shown=25;
+  let view='active',sort='gmvCents',query='',page=1;
   const tiles=`<dl class="file-metrics creator-tiles">
     ${stat('ครีเอเตอร์ในไฟล์',count(rows.length))}
     ${stat('มีคนเห็นสินค้า',count(rows.filter(r=>r.impressions>0).length))}
@@ -106,18 +156,28 @@ function drawCreatorList(after,list){
     const sortValue=r=>sort==='ctr'?(r.impressions>=1000?r.ctr??-1:-1):(r[sort]??-1);
     const picked=rows.filter(creatorViews[view].test).filter(r=>!q||r.creator.toLowerCase().includes(q))
       .sort((a,b)=>sortValue(b)-sortValue(a)||(b.impressions??0)-(a.impressions??0));
-    const body=picked.slice(0,shown).map(r=>`<tr><th scope="row"><span translate="no">@${escapeHtml(r.creator)}</span></th>
+    const pages=Math.max(1,Math.ceil(picked.length/pageSize));
+    page=Math.min(Math.max(1,page),pages);
+    const first=(page-1)*pageSize;
+    const body=picked.slice(first,first+pageSize).map(r=>`<tr><th scope="row"><span translate="no">@${escapeHtml(r.creator)}</span></th>
       <td>${r.gmvCents?baht(r.gmvCents):'<span class="meta">—</span>'}</td><td>${count(r.orders)}</td><td>${r.refundCents?baht(r.refundCents):'<span class="meta">—</span>'}</td>
       <td>${count(r.impressions)}</td><td>${count(r.videoViews)}</td><td>${r.impressions>=1000?rate(r.ctr):r.impressions>0?`<span class="meta">${rate(r.ctr)}</span>`:'<span class="meta">—</span>'}</td>
       <td>${count(r.videos)} / ${count(r.lives)}</td><td>${count(r.samples)} / ${count(r.sampleContent)}</td><td>${r.commissionCents?baht(r.commissionCents):'<span class="meta">—</span>'}</td></tr>`).join('');
-    return `<p class="meta"><span>แสดง</span> ${count(Math.min(shown,picked.length))} / ${count(picked.length)}</p>
+    const pager=pages>1?`<nav class="creator-pager" aria-label="เปลี่ยนหน้า">
+      <button type="button" data-creator-page="${page-1}"${page===1?' disabled':''} aria-label="หน้าก่อนหน้า">‹</button>
+      ${pageNumbers(page,pages).map(n=>n==='…'?'<span class="meta" aria-hidden="true">…</span>':
+        `<button type="button" data-creator-page="${n}"${n===page?' aria-current="page"':''}>${count(n)}</button>`).join('')}
+      <button type="button" data-creator-page="${page+1}"${page===pages?' disabled':''} aria-label="หน้าถัดไป">›</button></nav>`:'';
+    return `<p class="meta"><span>แสดง</span> ${picked.length?`${count(first+1)}–${count(Math.min(first+pageSize,picked.length))}`:'0'} <span>จาก</span> ${count(picked.length)}</p>
       ${picked.length?`<div class="table-wrap creator-list-table"><table aria-label="ครีเอเตอร์ TikTok"><thead><tr><th scope="col">ครีเอเตอร์</th><th scope="col">ยอดขาย</th><th scope="col">ออเดอร์</th>
       <th scope="col">การคืนเงิน</th><th scope="col">ยอดการแสดงผลสินค้า</th><th scope="col">ยอดดูวิดีโอ</th><th scope="col">CTR</th><th scope="col">วิดีโอ / ไลฟ์</th>
       <th scope="col">ตัวอย่างที่ส่ง / คอนเทนต์</th><th scope="col">ค่าคอมมิชชั่นโดยประมาณ</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="trend-note">ไม่มีครีเอเตอร์ตามตัวกรองนี้</p>'}
-      ${picked.length>shown?'<button class="plain" type="button" data-creator-more>แสดงเพิ่ม</button>':''}`;
+      ${pager}`;
   }
   function draw(){
-    section.innerHTML=`<h2>ครีเอเตอร์ Affiliate TikTok · ${list.files.map(f=>dateRange(f.from,f.to)).join(', ')}</h2>
+    const last=list.files.map(f=>f.to).sort().at(-1);
+    section.innerHTML=`<h2>ครีเอเตอร์ Affiliate TikTok</h2>
+      <p class="meta data-asof"><span>ข้อมูลจากไฟล์</span> ${escapeHtml(list.files.map(f=>dateRange(f.from,f.to)).join(', '))} · <span>ข้อมูลถึง</span> ${escapeHtml(day(last))}</p>
       ${list.inside?'':'<p class="notice">ช่วงไฟล์นี้ไม่ตรงกับช่วงที่เลือก ตัวเลขเป็นของทั้งช่วงไฟล์</p>'}
       ${tiles}
       <div class="creator-controls"><div class="creator-chips" role="group" aria-label="ตัวกรองครีเอเตอร์">${Object.entries(creatorViews).map(([key,item])=>
@@ -130,11 +190,16 @@ function drawCreatorList(after,list){
   const redrawTable=()=>{section.querySelector('[data-creator-table]').innerHTML=table();};
   section.addEventListener('click',event=>{
     const chip=event.target.closest('[data-creator-view]');
-    if(chip){view=chip.dataset.creatorView;shown=25;draw();return;}
-    if(event.target.closest('[data-creator-more]')){shown+=50;redrawTable();}
+    if(chip){view=chip.dataset.creatorView;page=1;draw();return;}
+    const pick=event.target.closest('[data-creator-page]');
+    if(pick&&!pick.disabled){
+      page=Number(pick.dataset.creatorPage);
+      redrawTable();
+      section.querySelector('[data-creator-page][aria-current="page"]')?.focus();
+    }
   });
-  section.addEventListener('change',event=>{if(event.target.matches('[data-creator-sort]')){sort=event.target.value;shown=25;redrawTable();}});
-  section.addEventListener('input',event=>{if(event.target.matches('[data-creator-search]')){query=event.target.value;shown=25;redrawTable();}});
+  section.addEventListener('change',event=>{if(event.target.matches('[data-creator-sort]')){sort=event.target.value;page=1;redrawTable();}});
+  section.addEventListener('input',event=>{if(event.target.matches('[data-creator-search]')){query=event.target.value;page=1;redrawTable();}});
   draw();
 }
 
@@ -194,14 +259,70 @@ export function mount(main,signal) {
   let chartMetric=params.get('chartMetric')??params.get('monthlyMetric')??'all';
   let data,sequence=0,visibleRows=50,showZero=false;
   let monthPreset=page==='marketing'&&params.get('compare')==='calendar-month';
+  let section=Object.hasOwn(tiktokSections,params.get('section'))?params.get('section'):'overview';
+  const narrow=matchMedia('(max-width:759px)');
+  // TikTok overview and creators use a month picker; the sources section keeps the date range.
+  const rangeField=form.querySelector('.range-field');
+  let monthField=null,monthSelect=null;
+  if(page==='marketing'){
+    monthField=document.createElement('label');
+    monthField.className='month-field';
+    monthField.hidden=true;
+    monthField.innerHTML='<span class="filter-label">เดือน</span><select data-month-select aria-label="เดือนของข้อมูล TikTok"></select>';
+    const platformField=form.elements.namedItem('platform')?.closest('label');
+    if(platformField) platformField.before(monthField);else form.append(monthField);
+    monthSelect=monthField.querySelector('select');
+    // Runs before the form's own change listener, which submits the form.
+    monthSelect.addEventListener('change',()=>{
+      const picked=months().find(m=>m.month===monthSelect.value);
+      if(!picked) return;
+      form.elements.from.value=picked.from;
+      form.elements.to.value=picked.to;
+      monthPreset=true;
+    });
+  }
+  const tiktok=()=>page==='marketing'&&data?.period?.platform==='TikTok';
+  const months=()=>marketingMonths(data?.availablePeriods);
+  const monthly=()=>tiktok()&&section!=='sources';
+  const currentMonth=()=>months().find(m=>m.from===data.period.from&&m.to===data.period.to);
+  function syncPicker(){
+    if(!monthField) return;
+    const on=monthly();
+    monthField.hidden=!on;
+    if(rangeField) rangeField.hidden=on;
+    if(!on) return;
+    const options=months(),current=currentMonth();
+    monthSelect.innerHTML=options.map(m=>`<option value="${m.month}">${escapeHtml(m.label)}${m.complete?'':' · '+escapeHtml(m.reach)}</option>`).join('');
+    if(current) monthSelect.value=current.month;
+    syncDropdown(monthSelect);
+  }
+  const sectionBar=()=>`<nav class="detail-tabs tiktok-sections desktop-detail" aria-label="ส่วนของรายงาน TikTok">${Object.entries(tiktokSections).map(([key,name])=>
+    `<button type="button" data-section="${key}" aria-pressed="${key===section}">${name}</button>`).join('')}</nav>`;
+  function overviewAsOf(){
+    const current=currentMonth();
+    if(!current) return '';
+    return `<div class="data-asof-box"><p class="meta data-asof"><span>ข้อมูลจากไฟล์สถิติ TikTok</span> ${escapeHtml(current.label)} · ${current.complete?'<span>ครบเดือน</span>':
+      `<span>ข้อมูล</span> ${escapeHtml(current.reach)} <span>(ยังไม่ครบเดือน)</span>`}</p>
+      <p class="meta data-asof">ยอดและออเดอร์ในส่วนนี้นับตามระบบ TikTok (นับรายสินค้า รวมออเดอร์ที่ยกเลิกภายหลัง) ยอดจากออเดอร์จริงดูที่แท็บยอดตามที่มา</p></div>`;
+  }
 
   function draw(focus) {
     if (!data) return;
     const openDetails=['.traffic-values','[data-marketing-notes]'].filter(selector=>root.querySelector(selector)?.open);
     const settingsAvailable=true;
-    root.innerHTML=render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,chartMetric);
+    syncPicker();
+    const view=tiktok()&&!narrow.matches?section:'overview';
+    if(tiktok()&&view!=='overview'){
+      root.innerHTML=sectionBar()+'<div class="tiktok-section" data-tiktok-section></div>';
+      const host=root.querySelector('[data-tiktok-section]');
+      if(view==='sources') drawSources(host,data.period,signal);
+      else drawCreatorSection(host,(currentMonth()?.month)??data.period.to.slice(0,7),signal);
+      if(focus==='section') root.querySelector('[data-section][aria-pressed="true"]')?.focus();
+      return;
+    }
+    root.innerHTML=(tiktok()?sectionBar()+overviewAsOf():'')+render(page,data,tab,metric,visibleRows,settingsAvailable,showZero,chartMetric);
     installTrafficTooltips(root);
-    if(page==='marketing'&&data.period?.platform==='TikTok') drawCreators(root,data.period,signal);
+    if(focus==='section') root.querySelector('[data-section][aria-pressed="true"]')?.focus();
     if(page==='marketing'&&data.period?.platform==='Shopee') drawShopeeAffiliates(root,data.period,signal);
     const category=root.querySelector('[data-category-contribution]');
     if(category){
@@ -221,6 +342,7 @@ export function mount(main,signal) {
     if (!data) return;
     const query=new URLSearchParams(data.period);
     if (tab) query.set('tab',tab);
+    if (page==='marketing'&&data.period.platform==='TikTok'&&section!=='overview') query.set('section',section);
     if(sku) query.set('sku',sku);
     if (page==='marketing') {
       query.set('metric',metric);
@@ -229,13 +351,24 @@ export function mount(main,signal) {
     }
     history.replaceState(history.state,'',location.pathname+'?'+query);
   }
-  async function load(query) {
+  // Overview and creators show whole files: move a free date range to the month that holds its end.
+  function monthTarget(){
+    if(!monthly()||currentMonth()) return null;
+    const options=months();
+    return options.find(m=>m.month===data.period.to.slice(0,7))??options[0]??null;
+  }
+  async function load(query,{snap=true}={}) {
     const run=++sequence;
     status.textContent='กำลังโหลดรายงาน';
     try {
       const value=await request('/api/'+page+'?'+query);
       if (signal.aborted||run!==sequence) return;
       data=value;
+      const target=snap?monthTarget():null;
+      if(target){
+        monthPreset=true;
+        return load(new URLSearchParams({...data.period,from:target.from,to:target.to,compare:'calendar-month'}),{snap:false});
+      }
       if(page==='marketing'&&!['all','clicks',data.period.platform==='Shopee'?'visitors':'impressions'].includes(chartMetric)) chartMetric='all';
       visibleRows=50;
       for (const [key,result] of Object.entries(data.period)) {
@@ -257,6 +390,17 @@ export function mount(main,signal) {
     }
   }
   root.addEventListener('click',event=>{
+    const choice=event.target.closest('button[data-section]');
+    if(choice){
+      section=choice.dataset.section;
+      const target=monthTarget();
+      if(target){
+        monthPreset=true;
+        load(new URLSearchParams({...data.period,from:target.from,to:target.to,compare:'calendar-month'}),{snap:false});
+      } else draw('section');
+      urlState();
+      return;
+    }
     const button=event.target.closest('button[data-tab],button[data-more],button[data-show-zero]');
     if (!button) return;
     if(button.hasAttribute('data-show-zero')){

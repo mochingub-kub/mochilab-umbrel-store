@@ -72,5 +72,7 @@ export function creatorReport(db,url) {
   }
   const list=[...groups.values()].sort((a,b)=>(a.via===null)-(b.via===null)||b.salesCents-a.salesCents||b.samples-a.samples);
   const creators=new Set(list.filter(row=>row.creator).map(row=>row.creator)).size;
-  return {period:{from,to},rows:list,totals:{...totals,creators}};
+  // The last day with TikTok orders in all uploads, so the page can say how far the order data reaches.
+  const latestDay=db.prepare(`SELECT MAX(day) AS day FROM report_facts WHERE kind='order' AND channel='TikTok'`).get()?.day??null;
+  return {period:{from,to},latestDay,rows:list,totals:{...totals,creators}};
 }

@@ -43,6 +43,13 @@ test('TikTok order source and creator are indexed from the stored export and gro
     {orders:3, salesCents:45000, samples:1, unknown:1, creators:2});
 });
 
+test('TikTok source report says the last day that has TikTok orders', () => {
+  const db = fixture();
+  db.prepare("INSERT INTO report_facts VALUES('order','TikTok','2026-11-14',?)").run(JSON.stringify({orderId:'T6', salesEligible:true, salesCents:100, units:1}));
+  db.prepare("INSERT INTO report_facts VALUES('order','Shopee','2026-11-20',?)").run(JSON.stringify({orderId:'S1', salesEligible:true, salesCents:100, units:1}));
+  assert.equal(creatorReport(db, new URL('http://x/?from=2026-11-01&to=2026-11-10')).latestDay, '2026-11-14', 'latest day is for all TikTok uploads, not the selected range');
+});
+
 test('A later TikTok upload replaces the source of the same order', () => {
   const db = fixture();
   db.exec("INSERT INTO upload_jobs VALUES(1,'j1','a.csv','tiktok','complete'),(2,'j2','b.csv','tiktok','complete')");
