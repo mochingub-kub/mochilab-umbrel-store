@@ -15,7 +15,7 @@ const percent=n=>n==null?'—':formatPercent.format(n);
 export const names={products:'สินค้า',channels:'ช่องทาง',marketing:'การตลาด'};
 export const tabs={marketing:{channels:'ช่องทาง',products:'สินค้า',traffic:'แหล่งเข้าชม'}};
 export const trafficMetrics={impressions:'การเห็น / การชม',clicks:'คลิก',orders:'ออเดอร์',gmvCents:'ยอดตามแพลตฟอร์ม'};
-const ranges=['Shopee','TikTok','Facebook','Lazada','Thaimart','EVE AND BOY','Other'];
+const ranges=['Shopee','TikTok','Facebook','Lazada','Thaimart','LINE','EVE AND BOY','Other'];
 const channelLabel=c=>c==='TikTok'?'TikTok Shop':c;
 const h=esc;
 const shortMonth=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'UTC'});

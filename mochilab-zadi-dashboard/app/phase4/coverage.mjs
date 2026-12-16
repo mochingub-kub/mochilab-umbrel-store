@@ -105,7 +105,7 @@ export function dataCoverage(db,{today=bangkokToday()}={}){
     {key:'sales',title:'ยอดขาย',rows:[
       row('shopee','Shopee',[...archive,...sales('shopee')],{...ctx,tolerance:3,...evidence('shopee','Shopee')}),
       row('tiktok','TikTok Shop',[...archive,...sales('tiktok')],{...ctx,tolerance:5,...evidence('tiktok','TikTok')}),
-      row('zort','ZORT · Facebook, Lazada, Thaimart',[...archive,...sales('zort')],{...ctx,tolerance:5}),
+      row('zort','ZORT · Facebook, LINE, Lazada, Thaimart',[...archive,...sales('zort')],{...ctx,tolerance:5}),
       row('eve','EVE AND BOY',sales('eve'),{...ctx,tolerance:3})]},
     {key:'marketing',title:'การตลาด',rows:[
       row('tiktok-mkt','TikTok · Product Analytics',market('TikTok'),ctx),

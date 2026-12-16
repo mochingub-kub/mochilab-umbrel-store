@@ -471,7 +471,7 @@ test('two- and three-channel scopes add sales, orders and units across report ro
   const partial=await report('compare','Shopee,Other');
   assert.equal(partial.equivalentCoverage,false);
   assert.equal(partial.metrics.salesCents.partial,true);
-  assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,Facebook'),await report('overview','all'));
+  assert.deepEqual(await report('overview','Other,TikTok,Shopee,Lazada,EVE AND BOY,Thaimart,LINE,Facebook'),await report('overview','all'));
   const legacy=await fetch(origin(app.server)+'/orders?channel=Shopee%2CTikTok',{redirect:'manual'});
   assert.equal(legacy.headers.get('location'),'/insights/orders?channel=Shopee%2CTikTok');
 });

@@ -149,7 +149,7 @@ export function mount(main,signal) {
     return load(current);
   }
 
-  const channels=['Shopee','TikTok','Facebook','Lazada','Thaimart','Other'];
+  const channels=['Shopee','TikTok','Facebook','Lazada','Thaimart','LINE','Other'];
   const mappingTypes=['Direct SKU','Gift SKU','Gift Alias','Bundle Component','Stock Adjustment'];
   const names={sku:'SKU',category:'หมวดหมู่',name:'ชื่อสินค้า',channel:'ช่องทาง',status:'สถานะต้นทาง',group:'กลุ่มสถานะ',
     gross:'นับทั้งหมด',sales:'นับยอดขาย',cancelled:'นับยกเลิก',stock:'ตัดสต็อก',parent:'SKU ต้นทาง',component:'SKU ปลายทาง',

@@ -235,9 +235,55 @@
       "sales": 0,
       "cancelled": 1,
       "stock": 0
+    },
+    {
+      "channel": "LINE",
+      "status": "สำเร็จ",
+      "group": "Completed",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "LINE",
+      "status": "ถูกยกเลิก",
+      "group": "Cancelled",
+      "gross": 1,
+      "sales": 0,
+      "cancelled": 1,
+      "stock": 0
+    },
+    {
+      "channel": "LINE",
+      "status": "ขายแล้ว",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "LINE",
+      "status": "กำลังส่ง",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 1
+    },
+    {
+      "channel": "LINE",
+      "status": "รอโอน",
+      "group": "Sales Active",
+      "gross": 1,
+      "sales": 1,
+      "cancelled": 0,
+      "stock": 0
     }
   ],
   "statusMigrations": [
-    "facebook-transfer-paid-awaiting-dispatch"
+    "facebook-transfer-paid-awaiting-dispatch",
+    "line-channel-statuses"
   ]
 }

@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.23"
+version: "0.3.24"
 port: 18083
 storage:
   dataRoot: data
@@ -28,5 +28,5 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
-  หน้าครีเอเตอร์ Affiliate TikTok ใช้ง่ายขึ้น: สรุปเป็น 3 การ์ด (ครีเอเตอร์ การแสดงผล GMV) ช่องค้นหาและเรียงลำดับอยู่แถวเดียวกัน กดหัวตารางเพื่อเรียงได้ ตัดค่าว่างที่รก และย้ายปุ่มเปลี่ยนหน้าไปไว้ใต้ตาราง
-  ปุ่มเลือกเดือนในหน้าการตลาด TikTok อยู่ซ้ายของแพลตฟอร์มและมีไอคอนปฏิทินเหมือนหน้าอื่น
+  เพิ่มช่องทาง LINE (LINE OA จาก ZORT) เป็นช่องทางขาย: นับยอดเฉพาะออเดอร์ที่ชำระครบ เหมือน Facebook และมีในตัวกรองช่องทาง กราฟ และไฟล์ Excel
+  ออเดอร์ LINE ที่อัปโหลดไว้แล้วจะย้ายมานับเป็นยอดขายเองเมื่อเปิดแอป ไม่ต้องอัปไฟล์ใหม่
