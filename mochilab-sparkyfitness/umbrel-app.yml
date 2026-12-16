@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: files
 name: SparkyFitness
-version: "v1.12.1"
+version: "v1.13.2"
 tagline: Self-hosted nutrition, exercise, and body metrics tracker
 description: >-
   🥗 SparkyFitness is a self-hosted alternative to MyFitnessPal for tracking
@@ -42,11 +42,19 @@ description: >-
   Online food databases and AI features are off until you add your own
   credentials in the app's settings; nothing is sent anywhere by default.
 releaseNotes: >-
-  - **adaptive-tdee:** isolate delegated caches and guard details ([#3497](https://github.com/CodeWithCJ/SparkyFitness/issues/3497)) ([80418b5](https://github.com/CodeWithCJ/SparkyFitness/commit/80418b52c0791b422911ccad8d986d12e138683e))
+  - **Security (v1.13.0):** fix a path traversal in image routes and update the frontend nginx to 1.30.7.
 
-  - **mobile:** stop Calorie Settings crashing on iOS ([#3505](https://github.com/CodeWithCJ/SparkyFitness/issues/3505)) ([ef3c824](https://github.com/CodeWithCJ/SparkyFitness/commit/ef3c824e89c9a23873659bbdff345fecc379c39a))
+  - **Offline entries:** log workouts, water and food without a connection; the phone uploads them later.
 
-  Full release notes: https://github.com/CodeWithCJ/SparkyFitness/releases/tag/v1.12.1
+  - **Workouts:** new live workout view, plan management, training calendar and training load.
+
+  - **Apple Health write-back:** logged workouts and body measurements can be written back.
+
+  - **Fixes (v1.13.2):** no "Failed to load cycle settings" on the login page and after signing out.
+
+  - Database migrations run at the first start. Back up the database before you update.
+
+  Full release notes: https://github.com/CodeWithCJ/SparkyFitness/releases/tag/v1.13.2
 
 developer: CodeWithCJ
 website: https://codewithcj.github.io/SparkyFitness/
