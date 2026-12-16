@@ -1,12 +1,19 @@
 name: Prepare a SparkyFitness release review
 
-# OpenBot owns recurring schedules. This workflow runs only when explicitly dispatched.
+# Scheduled since 2026-12-16 (owner request): the dispatch-only setup never ran,
+# so v1.13.x waited weeks. It only opens a draft PR. Milo's app-update routine
+# reviews and merges it under fixed rules. Two quiet minutes every 2 hours (UTC),
+# because GitHub drops scheduled runs under load. A run with no new release ends
+# before the Node step.
 on:
+  schedule:
+    - cron: '11,41 */2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: sparkyfitness-release-review
@@ -67,4 +74,8 @@ jobs:
           git push origin "HEAD:refs/heads/$branch"
           gh pr create --draft --base main --head "$branch" \
             --title "Review SparkyFitness $VERSION" \
-            --body 'Stable-release candidate. PostgreSQL, secrets, mounts, proxy and app ID are unchanged. Review upstream migrations and release notes. Run package checks and a disposable database/restore smoke test before approval. A PR made with GITHUB_TOKEN does not trigger pull_request workflows: run SparkyFitness package checks manually on this branch. No automatic merge, installation or host action.'
+            --body 'Stable-release candidate. PostgreSQL, secrets, mounts, proxy and app ID are unchanged. Review upstream migrations and release notes. Run package checks and a disposable database/restore smoke test before approval. The workflow starts SparkyFitness package checks on this branch with workflow_dispatch, because pull_request runs of a GITHUB_TOKEN PR wait for approval. No automatic merge, installation or host action.'
+          # pull_request runs of a GITHUB_TOKEN PR wait for approval (0 jobs).
+          # workflow_dispatch always runs; its check runs land on the PR head.
+          gh workflow run sparkyfitness-package-guard.yml --ref "$branch"
+          echo "PACKAGE_GUARD_DISPATCHED=$branch"
