@@ -2,14 +2,17 @@ name: Review newer stable OpenBot releases
 
 on:
   schedule:
-    # Every hour at minute 17 (UTC); runs only after merged into main.
-    # Changed from daily 06:00 Asia/Bangkok on 2026-12-11 (owner request).
-    - cron: '17 * * * *'
+    # Four times an hour at quiet minutes (UTC). GitHub delays or drops
+    # scheduled runs under load: the hourly '17 * * * *' ran only about twice
+    # a day (Dec 2026). Changed 2026-12-16 (owner request). Public repo, so
+    # Actions minutes are free; a run with no new release ends in seconds.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: openbot-stable-review-proposal
@@ -82,3 +85,9 @@ jobs:
           gh pr create --draft --base main --head "$branch" \
             --title "Review OpenBot $version (DO NOT DEPLOY YET)" \
             --body "Automatically prepared candidate for OpenBot $version. The V3 AppArmor/Seccomp and mounts were not changed. Upstream pinned seccomp blob and linux/amd64 GHCR image were checked. **Draft review only:** do not merge without an independently verified stopped-data backup, restart plan, functional V3 rechecks and owner approval. No production action has been performed."
+          # A PR opened with GITHUB_TOKEN gets its pull_request runs in an
+          # approval-required state (they show as failed with no jobs).
+          # workflow_dispatch always creates a run, so start the package guard
+          # on the PR branch; its check run lands on the PR head commit.
+          gh workflow run openbot-package-guard.yml --ref "$branch"
+          echo "PACKAGE_GUARD_DISPATCHED=$branch"
