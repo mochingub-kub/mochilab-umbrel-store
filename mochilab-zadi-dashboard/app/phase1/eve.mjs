@@ -5,6 +5,14 @@ export class EveOverlapError extends Error {
 }
 export const EVE_CHANNEL='EVE AND BOY';
 export const EVE_NOTE='ยอดหน้าร้าน EVE AND BOY (ราคาที่ลูกค้าจ่าย) · ประมาณการ';
+// Product barcodes on EVE AND BOY sales reports, matched to catalog SKUs by product name (owner file, 2026-12-17).
+// Links learned from imported EVE rows take priority. The cleansing gel barcode is left out: two catalog SKUs fit.
+export const EVE_BARCODES=Object.freeze({
+  '8858992294882':'FR0001','8858992294851':'FR0002','8858992294875':'FR0003','8858992294844':'FR0004','8858992294868':'FR0005',
+  '8859510309583':'MUC1001','8859510309835':'MUC1002','8859510309842':'MUC1003','8859510309859':'MUC1004',
+  '8859310703239':'MUL1001','8859310703246':'MUL1002','8859310703253':'MUL1003','8859310703260':'MUL1004',
+  '8859310703277':'MUL1005','8859310703284':'MUL1006','8859310703291':'MUL1007',
+  '8859762805765':'MUP0001','8869301601819':'SC0002','8869301601826':'SC0003','8859301601797':'SC0004'});
 const columns=['Trans Date','Brand Code','Store Code','PRODUCT_CODE','PRODUCT_NAME','PRODUCT_STATUS','RSP','QTY','NETSALES','UNIT_PRICE'];
 export function parseEve(tables,lookup,skuByCode) {
   const table=tables.find(({name})=>name==='Sales Report')?.rows;

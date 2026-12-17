@@ -1,4 +1,4 @@
-import {eveFacts,EveOverlapError} from './eve.mjs';
+import {eveFacts,EveOverlapError,EVE_BARCODES} from './eve.mjs';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { calculate, aggregate, DEFAULT_RULES, validateSalesReversals, CHANNELS, ZORT_CHANNELS, channelFor } from '../review-20261112/test-source/lib/engine.mjs';
@@ -180,7 +180,7 @@ export class StoreCore {
       FROM source_orders o JOIN source_lines l ON l.order_id=o.id AND l.position=0
       WHERE o.source='eve' GROUP BY code HAVING COUNT(DISTINCT json_extract(l.payload,'$.sku'))=1`).all();
     return parseSalesFile(bytes,filename,rules.fieldAliases,rules.sourceChannels,
-      this.catalogLookup(),new Map(codes.map(({code,sku})=>[code,sku])));
+      this.catalogLookup(),new Map([...Object.entries(EVE_BARCODES),...codes.map(({code,sku})=>[code,sku])]));
   }
 
   importFile(bytes, filename, expected = {}) {
