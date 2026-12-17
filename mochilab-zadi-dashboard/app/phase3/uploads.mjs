@@ -61,7 +61,8 @@ export class Uploads {
         summary.errorCount++;
       }
       const cutoff=this.store.cutoff();
-      if (!batch && cutoff && parsed.from && parsed.from<=cutoff && summary.errors.length<100) {
+      if (!batch && cutoff && parsed.from && summary.errors.length<100 &&
+          (source==='eve'?this.store.archiveLocked(parsed.orders):parsed.from<=cutoff)) {
         summary.errors.push({row:0,message:'ไฟล์มีวันที่อยู่ในข้อมูลย้อนหลังที่ล็อกไว้ กรุณาแยกไฟล์เฉพาะช่วงหลังข้อมูลย้อนหลัง'});
         summary.errorCount++;
       }
@@ -171,8 +172,7 @@ export class Uploads {
       const orders=this.db.prepare('SELECT payload FROM upload_staged_orders WHERE id=? ORDER BY position').all(running.id)
         .map(row=>JSON.parse(row.payload));
       if (orders.length!==running.total) throw new Error('Staged order count mismatch');
-      const cutoff=this.store.cutoff();
-      if (cutoff&&orders.some(order=>order.date<=cutoff)) {
+      if (this.store.archiveLocked(orders)) {
         this.fail(running.id,'ไฟล์มีวันที่อยู่ในข้อมูลย้อนหลังที่ล็อกไว้ กรุณาแยกไฟล์เฉพาะช่วงหลังข้อมูลย้อนหลัง');
         return;
       }

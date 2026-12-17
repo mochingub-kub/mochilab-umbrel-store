@@ -1,4 +1,4 @@
-import {eveFacts,EveOverlapError,EVE_BARCODES} from './eve.mjs';
+import {eveFacts,EveOverlapError,EVE_BARCODES,EVE_CHANNEL} from './eve.mjs';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { calculate, aggregate, DEFAULT_RULES, validateSalesReversals, CHANNELS, ZORT_CHANNELS, channelFor } from '../review-20261112/test-source/lib/engine.mjs';
@@ -161,6 +161,15 @@ export class StoreCore {
       FROM report_facts WHERE day BETWEEN ? AND ? AND (? IS NULL OR origin=?)
       ORDER BY origin,day,ordinal`).all(from,to,origin,origin)
       .map(row => ({ ...row, payload: JSON.parse(row.payload) }));
+  }
+
+  // Archive days stay locked, with one exception: EVE AND BOY rows may fill an archive day
+  // that has no archive EVE AND BOY facts. Those rows add the partner channel and change no other channel.
+  archiveLocked(orders) {
+    const cutoff=this.cutoff();
+    if (!cutoff) return false;
+    const eveDay=this.db.prepare("SELECT 1 FROM report_facts WHERE origin='archive' AND channel=? AND day=? LIMIT 1");
+    return orders.some(order=>order.date<=cutoff&&(order.source!=='eve'||!!eveDay.get(EVE_CHANNEL,order.date)));
   }
 
   eveOverlap(from,to) {
@@ -330,7 +339,8 @@ export class StoreCore {
 
   rebuild({ refreshDays = [], rulesChanged = false } = {}) {
     const { revision, rules } = this.currentRules();
-    const orders = this.db.prepare('SELECT id,metadata FROM source_orders WHERE day>? ORDER BY id').all(this.cutoff() ?? '');
+    const orders = this.db.prepare(`SELECT id,metadata FROM source_orders WHERE day>? OR (source='eve' AND day NOT IN
+      (SELECT day FROM report_facts WHERE origin='archive' AND channel=?)) ORDER BY id`).all(this.cutoff() ?? '',EVE_CHANNEL);
     const lines = this.db.prepare('SELECT payload FROM source_lines WHERE order_id=? ORDER BY position');
     for (const row of orders) {
       row.order = { ...JSON.parse(row.metadata), lines: lines.all(row.id).map(line=>JSON.parse(line.payload)) };
