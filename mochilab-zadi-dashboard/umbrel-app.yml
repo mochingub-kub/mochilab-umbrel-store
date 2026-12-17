@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.26"
+version: "0.3.27"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,7 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
+  ไฟล์ EVE AND BOY รู้จักบาร์โค้ดเจลล้างหน้า Fresh & Fun (ตัวเดิม SC0001) แล้ว
   ไฟล์ยอดขาย EVE AND BOY ช่วงก่อนข้อมูลย้อนหลัง (ก่อน 1 ก.ย.) อัปโหลดได้แล้ว เฉพาะวันที่ยังไม่มียอด EVE ยอดช่องทางอื่นในข้อมูลย้อนหลังไม่เปลี่ยน
   ไฟล์ยอดขาย EVE AND BOY อัปโหลดได้ครบทุกสินค้า: ระบบรู้จักบาร์โค้ดสินค้าทุกตัวแล้ว ไม่ต้องรอให้เคยขายผ่าน EVE มาก่อน
   เพิ่มช่องทาง LINE (LINE OA จาก ZORT) เป็นช่องทางขาย: นับยอดเฉพาะออเดอร์ที่ชำระครบ เหมือน Facebook และมีในตัวกรองช่องทาง กราฟ และไฟล์ Excel
