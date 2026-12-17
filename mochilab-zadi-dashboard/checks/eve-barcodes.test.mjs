@@ -22,8 +22,12 @@ test('a link learned from imported EVE rows wins over the fixed table', () => {
   assert.equal(parseEve(sheet([row('8858992294882')]), lookup, codes).orders[0].lines[0].sku, 'FR0002');
 });
 
+test('the cleansing gel barcode maps to the original gel SC0001', () => {
+  assert.equal(EVE_BARCODES['8859301601803'], 'SC0001');
+});
+
 test('an unknown barcode is still rejected', () => {
-  const parsed = parseEve(sheet([row('8859301601803')]), lookup, new Map(Object.entries(EVE_BARCODES)));
+  const parsed = parseEve(sheet([row('8859301601899')]), lookup, new Map(Object.entries(EVE_BARCODES)));
   assert.equal(parsed.errorCount, 1);
   assert.match(parsed.errors[0].message, /ไม่พบรหัสสินค้า/);
 });
