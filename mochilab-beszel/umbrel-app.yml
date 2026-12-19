@@ -1,0 +1,31 @@
+manifestVersion: 1.1
+id: mochilab-beszel
+name: Beszel
+tagline: Lightweight server and Docker container monitoring hub
+icon: https://raw.githubusercontent.com/henrygd/beszel/v0.21.2/internal/site/public/static/icon.svg
+category: networking
+version: "0.21.2"
+port: 18084
+storage:
+  dataRoot: data
+environment:
+  - name: APP_URL
+    services: [hub]
+description: >-
+  Beszel is a lightweight server monitoring hub with historical CPU, memory,
+  disk, temperature, and per-container Docker stats plus configurable alerts.
+
+
+  This package runs the Beszel Hub only (no host Docker socket is mounted).
+  Open the web UI to create your admin account, then add the Beszel agent on
+  your Umbrel host or remote machines using the key and token generated in the Hub.
+developer: Henrygd
+submitter: Mochilab
+website: https://beszel.dev
+repo: https://github.com/henrygd/beszel
+support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liability
+gallery: []
+dependencies: []
+releaseNotes: >-
+  Initial Mochilab Umbrel Store package for Beszel Hub v0.21.2 (multi-arch
+  digest-pinned GHCR image).
