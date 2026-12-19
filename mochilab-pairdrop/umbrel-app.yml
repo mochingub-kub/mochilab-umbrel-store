@@ -1,0 +1,25 @@
+manifestVersion: 1.1
+id: mochilab-pairdrop
+name: PairDrop
+tagline: Local and cross-network file sharing like AirDrop
+icon: https://raw.githubusercontent.com/schlagmichdoch/PairDrop/v1.11.3/public/images/android-chrome-512x512.png
+category: files
+version: "1.11.3"
+port: 18085
+description: >-
+  PairDrop lets you share files, images, and text across iPhone, Mac, Windows,
+  Linux, and Android browsers over your local network or paired rooms without
+  creating accounts or installing native apps.
+
+
+  Stateless container with WebSocket fallback enabled for restricted networks.
+developer: Schlagmichdoch
+submitter: Mochilab
+website: https://pairdrop.net
+repo: https://github.com/schlagmichdoch/PairDrop
+support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liability
+gallery: []
+dependencies: []
+releaseNotes: >-
+  Initial Mochilab Umbrel Store package for PairDrop v1.11.3 (multi-arch
+  digest-pinned official GHCR image).
