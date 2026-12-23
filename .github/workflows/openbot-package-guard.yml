@@ -64,7 +64,7 @@ jobs:
           assert "ports" not in engine and "devices" not in engine
           assert "network_mode" not in engine and "pid" not in engine
           assert engine["mem_limit"] == "6g"
-          assert str(engine["cpus"]) == "4.0"
+          assert str(engine["cpus"]) == "8.0"
           landing = services["landing"]
           assert landing["read_only"] is True
           assert landing["user"] == "101:101"
