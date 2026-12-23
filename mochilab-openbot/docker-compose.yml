@@ -29,7 +29,7 @@ services:
     shm_size: 1g
     stop_grace_period: 60s
     mem_limit: 6g
-    cpus: "4.0"
+    cpus: "8.0"
     volumes:
       - ${APP_DATA_DIR}/data:/data
     # V3 reviewed enforce-mode AppArmor + Seccomp permit Codex workspace-write; no extra host mounts.
