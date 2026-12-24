@@ -1,0 +1,35 @@
+manifestVersion: 1.1
+id: mochilab-pocket-id
+name: Pocket ID
+tagline: Lightweight passkey-only OIDC identity provider
+icon: https://raw.githubusercontent.com/pocket-id/pocket-id/v3.2.0/frontend/static/img/static-logo-rounded-512.png
+category: networking
+version: "3.2.0"
+port: 18086
+storage:
+  dataRoot: data
+deterministicPassword: true
+environment:
+  - name: APP_URL
+    services: [server]
+  - name: TRUST_PROXY
+    services: [server]
+description: >-
+  Pocket ID is a lightweight OIDC and OAuth2 identity provider that uses
+  passkeys instead of passwords, designed to protect self-hosted apps behind
+  Cloudflare Tunnel or a reverse proxy.
+
+
+  Passkeys require HTTPS on a real domain: set APP_URL in Umbrel App Settings
+  (for example https://id.example.com) and point your reverse proxy or
+  Cloudflare Tunnel to port 18086 before enrolling your first passkey.
+developer: Pocket ID
+submitter: Mochilab
+website: https://pocket-id.org
+repo: https://github.com/pocket-id/pocket-id
+support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liability
+gallery: []
+dependencies: []
+releaseNotes: >-
+  Initial Mochilab Umbrel Store package for Pocket ID v3.2.0 (multi-arch
+  digest-pinned official GHCR image).
