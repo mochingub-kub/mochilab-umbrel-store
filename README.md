@@ -1,6 +1,6 @@
 # Mochilab Umbrel Store
 
-A community store for [umbrelOS](https://umbrel.com/) with three self-hosted apps for AI teammates, Thai voice, and fitness tracking.
+A community store for [umbrelOS](https://umbrel.com/) with self-hosted apps for AI teammates and Thai voice.
 
 ## Apps
 
@@ -8,7 +8,6 @@ A community store for [umbrelOS](https://umbrel.com/) with three self-hosted app
 | :---: | --- | --- | --- | --- |
 | <img src="https://openbot.run/favicon.ico" width="28" height="28" alt=""> | **OpenBot** | Run the Nightly Labs OpenBot engine on your Umbrel for persistent AI teammates. | Available | [Manifest](mochilab-openbot/umbrel-app.yml) · [Setup](#openbot-setup) · [Safe updates](docs/SAFE-UPDATER.md) |
 | <img src="./mochilab-openthai/icon.svg" width="28" height="28" alt=""> | **Siang เสียง** | Dictate in Thai and hear Thai replies in OpenBot. Speech processing runs on your Umbrel. | Available | [Manifest](mochilab-openthai/umbrel-app.yml) · [Setup and rollback](mochilab-openthai/README.md) |
-| <img src="https://raw.githubusercontent.com/CodeWithCJ/SparkyFitness/324d48d5c8835d4726d5e22c16fcbe3b9298bc48/docs/src/public/logo.png" width="28" height="28" alt=""> | **SparkyFitness** | Track nutrition, exercise, and body metrics on your Umbrel. | Available | [Manifest](mochilab-sparkyfitness/umbrel-app.yml) · [Setup and backups](docs/SPARKYFITNESS.md) |
 
 ## Add the store on umbrelOS
 
@@ -46,4 +45,3 @@ Mochilab is an independent packager. Report upstream software issues through the
 
 - **OpenBot** is developed by Nightly Labs under the [PolyForm Noncommercial License 1.0.0](https://github.com/nightly-labs/openbot/blob/main/LICENSE).
 - **Siang เสียง** uses iApp's OpenThai model under [OpenMDW 1.1](mochilab-openthai/app/LICENSE.OpenThai), plus PyThaiNLP MakHam Paradee and FastThaiG2P under Apache-2.0, with a BSD-3-Clause fallback component. See the [licence and notices](mochilab-openthai/app/LICENSE.FastThaiG2P). The [icon source](mochilab-openthai/icon.svg) includes the Lucide ISC notice.
-- **SparkyFitness** is developed by CodeWithCJ and distributed under its [non-commercial licence](mochilab-sparkyfitness/LICENSE).
