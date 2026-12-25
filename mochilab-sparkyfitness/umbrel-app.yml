@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: files
 name: SparkyFitness
-version: "v1.13.2"
+version: "v1.14.1"
 tagline: Self-hosted nutrition, exercise, and body metrics tracker
 description: >-
   🥗 SparkyFitness is a self-hosted alternative to MyFitnessPal for tracking
@@ -42,19 +42,31 @@ description: >-
   Online food databases and AI features are off until you add your own
   credentials in the app's settings; nothing is sent anywhere by default.
 releaseNotes: >-
-  - **Security (v1.13.0):** fix a path traversal in image routes and update the frontend nginx to 1.30.7.
+  - 🎉 **v1.14.0 in numbers:** 148 new features and improvements · 130 bug fixes · 2 security updates · 360 merged pull requests
 
-  - **Offline entries:** log workouts, water and food without a connection; the phone uploads them later.
+  - 👥 **42 people** contributed to this release, **25 of them for the first time**, bringing us to **202 contributors** overall. Thank you all! 💙
 
-  - **Workouts:** new live workout view, plan management, training calendar and training load.
+  - **Recipe book:** save meals as recipes with steps, times and tags, or import one from a link, pasted text or a photo. Cook step by step with timers, and add ingredients to a shopping list.
 
-  - **Apple Health write-back:** logged workouts and body measurements can be written back.
+  - **Daily scores:** Recovery, Strain and Sleep scores on web and mobile, with 7 and 30 day history.
 
-  - **Fixes (v1.13.2):** no "Failed to load cycle settings" on the login page and after signing out.
+  - **Workout programs:** ready-made strength programs, a program finder to help you choose, and sharing of presets and plans as files.
 
-  - Database migrations run at the first start. Back up the database before you update.
+  - **More works offline:** record runs and log medications, mood, journal, measurements and symptoms without a connection. They upload when you're back online.
 
-  Full release notes: https://github.com/CodeWithCJ/SparkyFitness/releases/tag/v1.13.2
+  - **Medications:** track your stock and get a reminder before it runs out. You can also import medications from Apple Health.
+
+  - **New phone widgets:** fasting and medication widgets on iOS and Android.
+
+  - **Custom reports:** build your own charts from the metrics you track, and pin them to the mobile Dashboard.
+
+  - **Routines, journal and blood pressure:** daily yes/no routines with reminders, full journal screens and blood pressure tracking.
+
+  - **Describe a meal:** log food by typing what you ate.
+
+  - **Garmin Connect:** send workouts, routes, weight and water to Garmin.
+
+  Full release notes: https://github.com/CodeWithCJ/SparkyFitness/releases/tag/v1.14.1
 
 developer: CodeWithCJ
 website: https://codewithcj.github.io/SparkyFitness/
