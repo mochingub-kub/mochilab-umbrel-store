@@ -30,8 +30,7 @@ const checks={
   '':'',
   returns:" AND json_type(f.payload,'$.returnReview')='object'",
   sku:` AND EXISTS(SELECT 1 FROM report_facts i WHERE i.origin=f.origin AND i.day=f.day AND i.channel=f.channel
-    AND i.kind='issue' AND json_extract(i.payload,'$.code')='SKU_MASTER_MISSING'
-    AND instr(i.fact_key,${orderId}||'|')=1)`,
+    AND i.kind='issue' AND instr(i.fact_key,'SKU_MASTER_MISSING|'||f.channel||'|'||${orderId}||'|')=1)`,
   zort:` AND EXISTS(SELECT 1 FROM report_facts s WHERE s.origin=f.origin AND s.day=f.day AND s.channel=f.channel
     AND s.kind='stock' AND json_extract(s.payload,'$.orderId')=${orderId}
     AND json_extract(s.payload,'$.source')='MARKETPLACE_RAW'
