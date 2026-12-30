@@ -4,7 +4,7 @@ import {sha256} from '../phase1/store-core.mjs';
 import {parseInsights,parseShopeeDaily,validateInsightsFile} from '../review-20261112/test-source/lib/insights-engine.mjs';
 
 import {MarketingError,marketingReads,monthlyMarketingReads} from './marketing-report.mjs';
-import {looksLikeAffiliateCsv,parseAffiliate} from './affiliate.mjs';
+import {AFFILIATE_PLATFORMS,looksLikeAffiliateCsv,parseAffiliate} from './affiliate.mjs';
 export {MarketingError};
 const schema=`
 CREATE TABLE IF NOT EXISTS marketing_imports (
@@ -42,10 +42,17 @@ export class Marketing {
       WHERE p.platform=? AND p.date_from>=? AND p.date_to<=? AND p.id<>? ORDER BY p.date_from`)
       .all(row.platform,row.date_from,row.date_to,row.id);
   }
+  partial(platform,from,to) {
+    return this.db.prepare(`SELECT date_from,date_to FROM marketing_periods
+      WHERE platform=? AND date_from<=? AND date_to>=? AND (date_from<? OR date_to>?) ORDER BY date_from`)
+      .all(platform,to,from,from,to);
+  }
+  // Shopee gives only about three months of affiliate history, so a new file cannot always cover a long older one.
+  // Its report merges the files by order item and the newest file wins, so a file that starts inside an older period
+  // and ends on the same day or later is safe. A file that ends earlier would bring back older order statuses.
   assertNoPartial(platform,from,to) {
-    const conflict=this.db.prepare(`SELECT date_from,date_to FROM marketing_periods
-      WHERE platform=? AND date_from<=? AND date_to>=? AND (date_from<? OR date_to>?) LIMIT 1`)
-      .get(platform,to,from,from,to);
+    const conflict=this.partial(platform,from,to)
+      .find(row=>platform!==AFFILIATE_PLATFORMS.Shopee||row.date_to>to);
     if (conflict) throw new MarketingError(
       `ช่วงไฟล์ทับข้อมูล ${conflict.date_from} ถึง ${conflict.date_to} เพียงบางส่วน กรุณาใช้ไฟล์ที่ครอบคลุมช่วงเดิมทั้งหมดหรือเลือกช่วงที่ไม่ทับกัน`,409);
   }
@@ -55,7 +62,10 @@ export class Marketing {
     return {id,filename:row.filename,status:row.status,platform:row.platform,from:row.date_from,to:row.date_to,
       basis:row.basis,created:row.created,active:!!this.db.prepare('SELECT id FROM marketing_periods WHERE id=?').get(id),
       replaces:row.status==='preview'?this.covered(row):[],summary:report.summary,products:report.products.length,
-      warnings:report.warnings};
+      warnings:row.status==='preview'&&row.platform===AFFILIATE_PLATFORMS.Shopee
+        ?[...this.partial(row.platform,row.date_from,row.date_to).map(old=>
+          `วันที่ซ้ำกับไฟล์เดิม ${old.date_from} ถึง ${old.date_to} ระบบใช้ข้อมูลจากไฟล์ใหม่แทนรายการเดิม ไม่นับซ้ำ`),...report.warnings]
+        :report.warnings};
   }
   stage(bytes,filename,{created=new Date().toISOString(),allowUnrecognized=false}={}) {
     if (!filename||filename.length>240||/[\/\\\u0000-\u001f\u007f]/.test(filename)) throw new MarketingError('ชื่อไฟล์การตลาดไม่ถูกต้อง');
