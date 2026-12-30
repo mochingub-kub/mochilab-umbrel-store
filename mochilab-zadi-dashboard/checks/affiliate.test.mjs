@@ -16,7 +16,7 @@ const line = (order, status, day, item, user, channel, sales, comm, expense, ver
     'export_purchase_value(฿)': String(sales), 'export_refund_amount(฿)': '0', 'export_item_brand_comm(฿)': String(comm), 'export_expense(฿)': String(expense)};
   return head.map(name => v[name] ?? '').join(',');
 };
-const csv = rows => new TextEncoder().encode('﻿' + [head.join(','), ...rows].join('\n'));
+const csv = rows => new TextEncoder().encode('\uFEFF' + [head.join(','), ...rows].join('\n'));
 
 test('Shopee affiliate conversion CSV is recognised and summed by affiliate and share channel', () => {
   const bytes = csv([
@@ -40,6 +40,35 @@ test('Shopee affiliate conversion CSV is recognised and summed by affiliate and 
   assert.deepEqual(result.affiliates.map(r => [r.affiliate, r.orders, r.salesCents]), [['alice', 1, 50000], ['bob', 1, 10000]]);
   assert.deepEqual(result.channels.map(r => r.channel), ['Facebook', 'Line']);
   assert.equal(shopeeAffiliateReport(db, {from: '2026-12-02', to: '2026-12-31'}).totals.salesCents, 10000, 'lines outside the range are left out');
+});
+
+// Shopee changed the labels and the status values of this file to Thai in December 2026.
+const thaiHead = ['รหัสคำสั่งซื้อ','สถานะคำสั่งซื้อ','สถานะการยืนยัน','เวลาที่สั่งซื้อ','เวลาที่คำสั่งซื้อสำเร็จ','เวลาตรวจสอบคำสั่งซื้อสำเร็จ','รหัสสินค้า','ชื่อสินค้า','รหัสตัวเลือกสินค้า','L1 หมวดหมู่สากล','L2 หมวดหมู่สากล','L3 หมวดหมู่สากล','รหัสโปรโมชั่น','ราคา(฿)','จำนวน','ชื่อพาร์ทเนอร์','Username พาร์ทเนอร์','MCN ที่ผูกไว้','รหัสการแจกจ่ายคอมมิชชั่น','พาร์ทเนอร์ในแคมเปญ','ประเภทแคมเปญ','มูลค่าที่สั่งซื้อ(฿)','จำนวนเงินคืน(฿)','ประเภทคำสั่งซื้อ','คอมมิชชั่นสินค้าจากผู้ขาย(฿)','คอมมิชชั่นสินค้าจากผู้ขายที่พาร์ทเนอร์ได้รับ(฿)','อัตราคอมมิชชั่นสินค้าจากผู้ขายที่พาร์ทเนอร์ได้รับ','คอมมิชชั่นสินค้าจากผู้ขายที่ MCN ได้รับ(฿)','อัตราคอมมิชชั่นสินค้าจากผู้ขายที่ MCN ได้รับ','คอมมิชชั่นคำสั่งซื้อจากผู้ขาย(฿)','คอมมิชชั่นคำสั่งซื้อจากผู้ขายที่พาร์ทเนอร์ได้รับ(฿)','คอมมิชชั่นคำสั่งซื้อจากผู้ขายที่ MCN ได้รับ(฿)','หมายเหตุสินค้า','ช่องทาง','ค่าใช้จ่าย(฿)','สถานะการชำระเงิน','ช่องทางการชำระเงิน','เวลาที่ชำระค่าคอมมิชชั่นสำเร็จ'];
+const thaiWords = {export_order_status_completed: 'สำเร็จ', export_order_status_pending: 'รอดำเนินการ', export_order_status_unpaid: 'ยังไม่ชำระเงิน', export_order_status_cancelled: 'ยกเลิก',
+  export_fraud_status_valid: 'ถูกต้อง', export_fraud_status_invalid: 'ไม่ถูกต้อง', export_direct_order: 'คำสั่งซื้อโดยตรง', export_indirect_order: 'คำสั่งซื้อทางอ้อม'};
+const toThai = row => row.split(',').map(value => thaiWords[value] ?? value).join(',');
+const thaiCsv = rows => new TextEncoder().encode('\uFEFF' + [thaiHead.join(','), ...rows].join('\n'));
+
+test('Shopee affiliate CSV with Thai labels gives the same report as the raw-key file', () => {
+  assert.equal(thaiHead.length, head.length);
+  const rows = [
+    line('A1','completed','2026-12-01','1','alice','Facebook',300,60,64),
+    line('A2','pending','2026-12-02','2','alice','Line',200,12,13).replace('export_direct_order','export_indirect_order'),
+    line('B1','unpaid','2026-12-03','1','bob','Line',100,6,7),
+    line('C1','cancelled','2026-12-04','1','bob','Line',50,0,0),
+    line('D1','completed','2026-12-05','1','eve','Facebook',900,90,96,'export_fraud_status_invalid')];
+  const thai = thaiCsv(rows.map(toThai));
+  assert.equal(looksLikeAffiliateCsv(thai, 'SellerConversionReport_2.csv'), true);
+  const report = parseAffiliate(thai, 'SellerConversionReport_2.csv');
+  assert.deepEqual(report, parseAffiliate(csv(rows), 'SellerConversionReport_2.csv'));
+  assert.equal(report.summary.gmvCents, 60000, 'cancelled and invalid rows are left out');
+  assert.deepEqual(report.lines.map(l => l.direct), [true, false, true, true, true]);
+});
+
+test('Shopee affiliate CSV stops on a Thai value it does not know', () => {
+  const row = toThai(line('A1','completed','2026-12-01','1','alice','Facebook',300,60,64));
+  for (const [from, to] of [['สำเร็จ','ยกเลิกบางส่วน'], ['ถูกต้อง','รอตรวจสอบ'], ['คำสั่งซื้อโดยตรง','อื่น ๆ']])
+    assert.throws(() => parseAffiliate(thaiCsv([row.replace(from, to)]), 'SellerConversionReport_3.csv'), /ยังไม่รู้จัก/);
 });
 
 test('TikTok affiliate summary XLSX takes its period from the file name', () => {
