@@ -121,3 +121,45 @@ test('Other marketing and order files are not taken as affiliate files', () => {
   const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Product ID','Product Name','GMV']]), 'S');
   assert.equal(parseAffiliate(XLSX.write(book, {type: 'array', bookType: 'xlsx'}), 'product.xlsx'), null);
 });
+
+test('A Shopee affiliate file for one month joins a longer older file without double counting', async () => {
+  const {Marketing} = await import(new URL('phase4/marketing.mjs', base));
+  const db = new DatabaseSync(':memory:');
+  const marketing = new Marketing({db, write: work => work()});
+  let clock = 0;
+  const load = (name, rows) => {
+    const {job} = marketing.stage(csv(rows), name, {created: `2026-12-30T00:00:0${clock++}.000Z`});
+    return {preview: job, done: marketing.confirm(job.id)};
+  };
+  load('SellerConversionReport_1.csv', [
+    line('O1','completed','2026-10-01','1','alice','Facebook',100,10,11),
+    line('D1','pending','2026-12-05','1','bob','Line',200,20,22),
+    line('D2','pending','2026-12-29','1','bob','Line',300,30,33)]);
+  const december = load('SellerConversionReport_2.csv', [
+    line('D1','completed','2026-12-05','1','bob','Line',200,20,22),
+    line('D2','cancelled','2026-12-29','1','bob','Line',300,30,33),
+    line('D3','completed','2026-12-31','1','eve','Facebook',400,40,44)]);
+  assert.match(december.preview.warnings[0], /2026-10-01 ถึง 2026-12-29/);
+  assert.equal(december.done.active, true);
+
+  const all = shopeeAffiliateReport(db, {from: '2026-10-01', to: '2026-12-31'}).totals;
+  assert.deepEqual([all.orders, all.salesCents, all.expenseCents, all.cancelledOrders], [3, 70000, 7700, 1]);
+  assert.equal(shopeeAffiliateReport(db, {from: '2026-10-01', to: '2026-10-31'}).totals.salesCents, 10000);
+
+  // An older export that ends earlier would bring back old statuses.
+  assert.throws(() => load('SellerConversionReport_3.csv', [
+    line('D1','pending','2026-12-02','1','bob','Line',200,20,22),
+    line('D2','pending','2026-12-20','1','bob','Line',300,30,33)]), /เพียงบางส่วน/);
+  // The next month does not touch the older files.
+  load('SellerConversionReport_4.csv', [line('J1','completed','2027-01-02','1','eve','Facebook',500,50,55)]);
+  assert.equal(shopeeAffiliateReport(db, {from: '2026-10-01', to: '2027-01-31'}).totals.salesCents, 120000);
+});
+
+test('TikTok affiliate files still need to cover the whole older period', async () => {
+  const {Marketing} = await import(new URL('phase4/marketing.mjs', base));
+  const marketing = new Marketing({db: new DatabaseSync(':memory:'), write: work => work()});
+  marketing.db.exec(`INSERT INTO marketing_imports VALUES ('x','h','f.xlsx','TikTok Affiliate','2026-10-01','2026-12-28','b','c','complete','{}');
+    INSERT INTO marketing_periods VALUES ('TikTok Affiliate','2026-10-01','2026-12-28','x')`);
+  assert.throws(() => marketing.assertNoPartial('TikTok Affiliate', '2026-12-01', '2026-12-31'), /เพียงบางส่วน/);
+  assert.doesNotThrow(() => marketing.assertNoPartial('TikTok Affiliate', '2026-10-01', '2026-12-31'));
+});
