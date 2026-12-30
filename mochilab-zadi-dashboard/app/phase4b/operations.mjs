@@ -279,6 +279,10 @@ export function mount(main,signal) {
         const buttons=[...review.querySelectorAll('button')];
         review.querySelector('[data-catalog-cancel]').addEventListener('click',()=>{picked++;picker.value='';review.textContent='';});
         review.querySelector('[data-catalog-apply]').addEventListener('click',async()=>{
+          if(serialize(forms.find(form=>form.dataset.settings==='sku')).length){
+            output.textContent='มีหมวดหมู่ที่เลือกไว้แต่ยังไม่ได้บันทึก กดบันทึกหมวดหมู่ก่อน แล้วเลือกไฟล์อีกครั้ง';
+            return;
+          }
           buttons.forEach(item=>{item.disabled=true;});
           picker.disabled=true;
           output.textContent='กำลังบันทึกการตั้งค่า';

@@ -1,5 +1,6 @@
 import {isDeepStrictEqual} from 'node:util';
 import {readZortCatalog,sortZortFiles} from '../phase1/catalog.mjs';
+import {applyCategories} from '../phase1/catalog-view.mjs';
 import {settings} from './settings.mjs';
 import {bad} from './orders.mjs';
 
@@ -33,13 +34,15 @@ function compare(store,singles,bundles) {
   const entries=[...rows.singles,...rows.bundles],skus=new Set(entries.map(row=>row.sku));
   const overrides=store.currentRules().rules.skuCategories??{};
   const prior=new Map(store.db.prepare('SELECT sku,payload FROM sku_catalog').all().map(row=>[row.sku,JSON.parse(row.payload)]));
+  const view=rows=>applyCategories(new Map(rows.map(item=>[item.sku,structuredClone(item)])),overrides);
+  const before=view([...prior.values()]),after=view([...prior.values(),...entries]);
   const added=[],changed=[],uncategorized=[];
   for(const item of entries){
-    const old=prior.get(item.sku),category=Object.hasOwn(overrides,item.sku)?overrides[item.sku]:item.category??null;
-    if(!category) uncategorized.push(item.sku);
+    const old=before.get(item.sku),next=after.get(item.sku),category=next.category??null;
+    // A bundle gets its category when its parts have one, so ask only for the parts.
+    if(!category&&!item.components.some(part=>!after.get(part.sku)?.category)) uncategorized.push(item.sku);
     if(!old){added.push({sku:item.sku,name:item.name,bundle:item.type==='Bundle',category,components:parts(item)});continue;}
-    const fields=Object.keys(compared).filter(field=>!(field==='category'&&Object.hasOwn(overrides,item.sku))&&
-      !isDeepStrictEqual(compared[field](old),compared[field](item)));
+    const fields=Object.keys(compared).filter(field=>!isDeepStrictEqual(compared[field](old),compared[field](next)));
     if(fields.length) changed.push({sku:item.sku,name:item.name,fields});
   }
   const missing=missingSkus(store.db);

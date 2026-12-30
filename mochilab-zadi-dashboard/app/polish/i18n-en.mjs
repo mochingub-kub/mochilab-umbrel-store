@@ -282,7 +282,7 @@ export const EN={
 'SKU ที่ยังไม่มีในไฟล์ ZORT นี้':'SKUs that are not in this ZORT file',
 'ต้องเลือกหมวดหมู่เองหลังเพิ่ม':'Choose a category after you add these',
 'ต้องเลือกหมวดหมู่เองในตารางด้านล่าง':'Choose a category in the table below',
-'รายการใหม่':'New items',
+'รายการใหม่':'New items','มีหมวดหมู่ที่เลือกไว้แต่ยังไม่ได้บันทึก กดบันทึกหมวดหมู่ก่อน แล้วเลือกไฟล์อีกครั้ง':'You have category choices that are not saved. Save the categories first, then choose the files again',
 'รายการที่ข้อมูลเปลี่ยน':'Changed items',
 'ของในชุด':'Bundle contents',
 'สิ่งที่เปลี่ยน':'What changed',

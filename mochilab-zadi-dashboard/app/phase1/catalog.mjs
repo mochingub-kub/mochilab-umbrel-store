@@ -39,7 +39,7 @@ function category(name,retail,prior) {
   if(/ไพร์เมอร์|\bprimer\b/i.test(name)) return ['makeup',/spf|brighten/i.test(name)?'guess':'sure'];
   if(/เซรั่ม|ครีม|กันแดด|เคลนซิ่ง|\b(?:serum|cream|sunscreen|cleanser|cleansing)\b/i.test(name)) return ['skincare','sure'];
   // The owner chooses the category in the settings. A guess here would put sales in a wrong group.
-  return [null,'guess'];
+  return [prior?.category??null,'guess'];
 }
 // Tell the two ZORT exports apart by the sheet name. The owner can pick them in either order.
 export function sortZortFiles(files) {

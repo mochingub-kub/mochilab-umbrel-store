@@ -49,7 +49,12 @@ async function app(t) {
   };
   const upload = async (files, apply = false, revision) => post({revision: revision ?? (await get('/api/settings')).revision,
     files: files.map(file => file.toString('base64')), apply});
-  return {get, post, upload};
+  const choose = async entries => {
+    const response = await fetch(local + '/api/settings/sku', {method: 'PUT', body: JSON.stringify({revision: (await get('/api/settings')).revision, entries}),
+      headers: {'content-type': 'application/json', origin: local, 'x-zadi-settings': '1'}});
+    assert.equal(response.status, 200);
+  };
+  return {get, post, upload, choose};
 }
 const range = '?from=2026-11-01&to=2026-11-30&channel=all';
 
@@ -120,4 +125,22 @@ test('the catalog upload refuses wrong files, old revisions and other origins', 
   assert.equal((await post(body, {origin: 'https://other.example'})).status, 403);
   assert.equal((await post(body, {'x-zadi-settings': '0'})).status, 403);
   assert.deepEqual(await get('/api/settings'), before);
+});
+
+test('a bundle with an unknown part has no category until the owner chooses one, and the choice stays', async t => {
+  const {get, upload, choose} = await app(t);
+  const files = name => [products([...singles, ['T9', name, 900, 10]]),
+    bundles([...firstBundle, ['TB9', 'Mixed set', 'T9', 5, 3000], ['TB9', 'Mixed set', 'T1', 1, 3000]])];
+  const category = async sku => (await get('/api/settings')).catalog.find(row => row.sku === sku).category;
+  const first = await upload(files('Mystery box'), true);
+  assert.deepEqual(first.data.preview.uncategorized, ['T9']);
+  assert.equal(await category('TB9'), null);
+
+  await choose([{sku: 'T9', category: 'perfume'}]);
+  assert.equal(await category('TB9'), 'perfume');
+  const {data} = await upload(files('Mystery box 2'), true);
+  assert.deepEqual(data.preview.uncategorized, []);
+  assert.deepEqual(data.preview.changed.map(row => [row.sku, row.fields]), [['T9', ['name']]]);
+  assert.equal(await category('T9'), 'perfume');
+  assert.equal(await category('TB9'), 'perfume');
 });
