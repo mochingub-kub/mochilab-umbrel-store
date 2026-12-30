@@ -18,29 +18,45 @@ const cents=v=>{
 const isoDay=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(text(v));return m?`${m[1]}-${m[2]}-${m[3]}`:null;};
 const strip=(v,prefix)=>text(v).replace(prefix,'');
 
+// Shopee wrote this file with raw keys until mid December 2026 and with Thai labels after that. Same columns, same order.
+const SHOPEE_COLUMNS={order:['export_order_id','รหัสคำสั่งซื้อ'],status:['export_order_status','สถานะคำสั่งซื้อ'],
+  verified:['export_verified_status','สถานะการยืนยัน'],time:['export_order_time','เวลาที่สั่งซื้อ'],item:['export_item_id','รหัสสินค้า'],
+  model:['export_model_id','รหัสตัวเลือกสินค้า'],qty:['export_qty','จำนวน'],sales:['export_purchase_value(฿)','มูลค่าที่สั่งซื้อ(฿)'],
+  refund:['export_refund_amount(฿)','จำนวนเงินคืน(฿)'],name:['export_affiliate_name','ชื่อพาร์ทเนอร์'],
+  user:['export_affiliate_username','Username พาร์ทเนอร์'],channel:['export_channel','ช่องทาง'],type:['export_order_type','ประเภทคำสั่งซื้อ'],
+  comm:['export_item_brand_comm(฿)','คอมมิชชั่นสินค้าจากผู้ขาย(฿)'],expense:['export_expense(฿)','ค่าใช้จ่าย(฿)']};
+const thaiValues=map=>new Map(Object.entries(map).map(([k,v])=>[text(k),v]));
+const THAI_STATUS=thaiValues({'สำเร็จ':'completed','รอดำเนินการ':'pending','ยังไม่ชำระเงิน':'unpaid','ยกเลิก':'cancelled'});
+const THAI_VALID=thaiValues({'ถูกต้อง':true,'ไม่ถูกต้อง':false});
+const THAI_DIRECT=thaiValues({'คำสั่งซื้อโดยตรง':true,'คำสั่งซื้อทางอ้อม':false});
+// A new Thai value must stop the import: a cancelled or invalid order would otherwise count as a sale.
+function thaiValue(map,v,label){
+  const value=map.get(text(v));
+  if(value===undefined) throw new Error(`ไฟล์ Affiliate Shopee มีค่า ${label} ที่ระบบยังไม่รู้จัก: ${text(v).slice(0,40)||'(ว่าง)'}`);
+  return value;
+}
+
 function shopeeRows(bytes) {
   let rows;
-  try { rows=csvRows(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^﻿/,'')); }
+  try { rows=csvRows(new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'')); }
   catch { return null; }
   const head=rows[0]?.map(text)??[];
-  if(head[0]!=='export_order_id'||!head.includes('export_affiliate_username')||!head.includes('export_expense(฿)')) return null;
+  const lang=SHOPEE_COLUMNS.order.findIndex(name=>text(name)===head[0]),thai=lang===1;
+  if(lang<0||!['user','expense'].every(key=>head.includes(text(SHOPEE_COLUMNS[key][lang])))) return null;
   if(rows.length>20001) throw new Error('ไฟล์ Affiliate Shopee เกิน 20,000 แถว กรุณาแยกช่วงวันที่');
-  const col=name=>{const i=head.indexOf(name);if(i<0) throw new Error('ไฟล์ Affiliate Shopee ไม่มีคอลัมน์ '+name);return i;};
-  const c={order:col('export_order_id'),status:col('export_order_status'),verified:col('export_verified_status'),
-    time:col('export_order_time'),item:col('export_item_id'),model:col('export_model_id'),qty:col('export_qty'),
-    sales:col('export_purchase_value(฿)'),refund:col('export_refund_amount(฿)'),name:col('export_affiliate_name'),
-    user:col('export_affiliate_username'),channel:col('export_channel'),type:col('export_order_type'),
-    comm:col('export_item_brand_comm(฿)'),expense:col('export_expense(฿)')};
+  const c=Object.fromEntries(Object.entries(SHOPEE_COLUMNS).map(([key,names])=>{
+    const i=head.indexOf(text(names[lang]));if(i<0) throw new Error('ไฟล์ Affiliate Shopee ไม่มีคอลัมน์ '+names[lang]);return [key,i];}));
   const lines=[];
   for(const row of rows.slice(1)){
     if(!row.some(v=>text(v))) continue;
     const day=isoDay(row[c.time]);
     if(!day||!text(row[c.order])) throw new Error('แถวในไฟล์ Affiliate Shopee ไม่มีเลขคำสั่งซื้อหรือวันที่');
     lines.push({orderId:text(row[c.order]),key:text(row[c.order])+'|'+text(row[c.item])+'|'+text(row[c.model]),day,
-      status:strip(row[c.status],'export_order_status_'),valid:!/invalid/.test(text(row[c.verified])),
+      status:thai?thaiValue(THAI_STATUS,row[c.status],'สถานะคำสั่งซื้อ'):strip(row[c.status],'export_order_status_'),
+      valid:thai?thaiValue(THAI_VALID,row[c.verified],'สถานะการยืนยัน'):!/invalid/.test(text(row[c.verified])),
       units:Number(text(row[c.qty]))||0,salesCents:cents(row[c.sales]),refundCents:cents(row[c.refund]),
       affiliate:text(row[c.user])||text(row[c.name]),affiliateName:text(row[c.name]),channel:text(row[c.channel])||'Others',
-      direct:/direct_order$/.test(text(row[c.type]))&&!/indirect/.test(text(row[c.type])),
+      direct:thai?thaiValue(THAI_DIRECT,row[c.type],'ประเภทคำสั่งซื้อ'):/direct_order$/.test(text(row[c.type]))&&!/indirect/.test(text(row[c.type])),
       commissionCents:cents(row[c.comm]),expenseCents:cents(row[c.expense])});
   }
   if(!lines.length) throw new Error('ไฟล์ Affiliate Shopee ไม่มีรายการ');
@@ -115,8 +131,8 @@ export function parseAffiliate(bytes,filename) {
 }
 export function looksLikeAffiliateCsv(bytes,filename) {
   if(!/\.csv$/i.test(filename??'')) return false;
-  const start=new TextDecoder('utf-8').decode(new Uint8Array(bytes).subarray(0,64)).replace(/^﻿/,'');
-  return start.startsWith('export_order_id,');
+  const start=new TextDecoder('utf-8').decode(new Uint8Array(bytes).subarray(0,64)).replace(/^\uFEFF/,'');
+  return SHOPEE_COLUMNS.order.some(name=>text(start).startsWith(text(name)+','));
 }
 
 const pct=(a,b)=>b>0?a/b:null;
