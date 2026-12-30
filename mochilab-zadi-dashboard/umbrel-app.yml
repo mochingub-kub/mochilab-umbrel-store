@@ -4,7 +4,7 @@ name: ZADI & JO Dashboard
 icon: https://raw.githubusercontent.com/mochingub-kub/mochilab-umbrel-store/main/mochilab-zadi-dashboard/app/icons/favicon.svg
 tagline: Owner-only sales and operations dashboard
 category: files
-version: "0.3.28"
+version: "0.3.29"
 port: 18083
 storage:
   dataRoot: data
@@ -28,6 +28,7 @@ support: https://github.com/mochingub-kub/mochilab-umbrel-store#support-and-liab
 gallery: []
 dependencies: []
 releaseNotes: >-
+  กด "รายการที่ไม่พบ SKU" ในหน้าภาพรวมแล้ว เห็นออเดอร์ที่ต้องตรวจจริง จากเดิมที่ขึ้น 0 รายการ ยอดขายไม่เปลี่ยน
   ไฟล์ Affiliate ของ Shopee (SellerConversionReport) แบบหัวตารางภาษาไทยอัปโหลดได้แล้ว และไฟล์แบบเดิมยังใช้ได้เหมือนเดิม
   ไฟล์ EVE AND BOY รู้จักบาร์โค้ดเจลล้างหน้า Fresh & Fun (ตัวเดิม SC0001) แล้ว
   ไฟล์ยอดขาย EVE AND BOY ช่วงก่อนข้อมูลย้อนหลัง (ก่อน 1 ก.ย.) อัปโหลดได้แล้ว เฉพาะวันที่ยังไม่มียอด EVE ยอดช่องทางอื่นในข้อมูลย้อนหลังไม่เปลี่ยน
