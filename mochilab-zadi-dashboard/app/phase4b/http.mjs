@@ -3,6 +3,7 @@ import {Marketing} from '../phase4/marketing.mjs';
 import {orders,orderDetail,bad} from './orders.mjs';
 import {settings,saveSettings} from './settings.mjs';
 import {salesWorkbook,ordersWorkbook,marketingWorkbook,sendWorkbook} from './exports.mjs';
+import {uploadCatalog,catalogBodyLimit} from './catalog-upload.mjs';
 import {opsNav} from './pages.mjs';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
@@ -12,17 +13,21 @@ function readSnapshot(db,work){
   try { const result=work(); db.exec('COMMIT'); return result; }
   catch(error){ db.exec('ROLLBACK'); throw error; }
 }
-async function jsonBody(req) {
+async function jsonBody(req,maximum=256*1024) {
   const parts=[];
   let bytes=0;
   if(req.headers['content-type']!=='application/json') throw bad('ใช้ข้อมูล JSON สำหรับการตั้งค่า',415);
   for await(const chunk of req){
     bytes+=chunk.length;
-    if(bytes>256*1024) throw bad('ข้อมูลการตั้งค่าใหญ่เกินกำหนด',413);
+    if(bytes>maximum) throw bad('ข้อมูลการตั้งค่าใหญ่เกินกำหนด',413);
     parts.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(parts)); }
   catch { throw bad('ข้อมูลการตั้งค่าไม่ถูกต้อง'); }
+}
+
+function sameOrigin(req) {
+  if(req.headers.origin!==(req.origin??'http://'+req.headers.host)||req.headers['x-zadi-settings']!=='1') throw bad('คำขอนี้ต้องมาจากหน้าตั้งค่าในเครื่อง',403);
 }
 
 export function installOperationFiles(files){
@@ -67,8 +72,13 @@ export function operationsRoute(store,marketing) {
           return sendWorkbook(res,book,filename);
         }
       }
+      if(req.method==='POST'&&path==='/api/settings/catalog'){
+        sameOrigin(req);
+        const payload=await jsonBody(req,catalogBodyLimit);
+        return json(res,200,uploadCatalog(store,payload));
+      }
       if(req.method==='PUT'&&/^\/api\/settings\/(sku|statuses|mappings|fields|channels)$/.test(path)){
-        if(req.headers.origin!==(req.origin??'http://'+req.headers.host)||req.headers['x-zadi-settings']!=='1') throw bad('คำขอนี้ต้องมาจากหน้าตั้งค่าในเครื่อง',403);
+        sameOrigin(req);
         const payload=await jsonBody(req);
         return json(res,200,saveSettings(store,path.split('/').at(-1),payload));
       }

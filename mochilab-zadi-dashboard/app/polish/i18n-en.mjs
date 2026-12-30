@@ -269,7 +269,36 @@ export const EN={
 'เปลี่ยนหน้า':'Pages','หน้าก่อนหน้า':'Previous page','หน้าถัดไป':'Next page',
 'การแสดงผลสินค้า':'Product impressions','ตัวอย่างสินค้า':'Samples','คืนเงิน':'refund','ส่ง':'sent','โพสต์':'posted','ไลฟ์':'LIVE',
 'ค้นหาชื่อครีเอเตอร์':'Search creator name','คลิกลิงก์สินค้า (ประมาณ)':'Product link clicks (est.)',
-'CTR = คลิกลิงก์สินค้า / ยอดการแสดงผลสินค้า (สีจาง = ฐานต่ำกว่า 1,000 ครั้ง)':'CTR = product link clicks / product impressions (faded = base under 1,000)','ฐานต่ำกว่า 1,000 ครั้ง':'Base under 1,000'
+'CTR = คลิกลิงก์สินค้า / ยอดการแสดงผลสินค้า (สีจาง = ฐานต่ำกว่า 1,000 ครั้ง)':'CTR = product link clicks / product impressions (faded = base under 1,000)','ฐานต่ำกว่า 1,000 ครั้ง':'Base under 1,000',
+// SKU catalog upload
+'เพิ่ม SKU จาก ZORT':'Add SKUs from ZORT',
+'กด Export to Excel ใน ZORT 2 หน้านี้':'In ZORT, press Export to Excel on these two pages',
+'หน้าสินค้า':'Products page',
+'หน้าสินค้าเป็นชุด':'Bundles page',
+'แล้วเลือกทั้ง 2 ไฟล์พร้อมกัน':'then choose both files together',
+'เลือกไฟล์ ZORT 2 ไฟล์':'Choose the 2 ZORT files',
+'SKU ที่ขายแล้วแต่ยังไม่อยู่ในทะเบียน':'Sold SKUs that are not in the catalog',
+'SKU ที่หายไปและจะพบแล้ว':'Missing SKUs that this file adds',
+'SKU ที่ยังไม่มีในไฟล์ ZORT นี้':'SKUs that are not in this ZORT file',
+'ต้องเลือกหมวดหมู่เองหลังเพิ่ม':'Choose a category after you add these',
+'ต้องเลือกหมวดหมู่เองในตารางด้านล่าง':'Choose a category in the table below',
+'รายการใหม่':'New items','มีหมวดหมู่ที่เลือกไว้แต่ยังไม่ได้บันทึก กดบันทึกหมวดหมู่ก่อน แล้วเลือกไฟล์อีกครั้ง':'You have category choices that are not saved. Save the categories first, then choose the files again',
+'รายการที่ข้อมูลเปลี่ยน':'Changed items',
+'ของในชุด':'Bundle contents',
+'สิ่งที่เปลี่ยน':'What changed',
+'ราคาขาย':'Sale price',
+'ราคาซื้อ':'Purchase price',
+'ทะเบียนตรงกับ ZORT แล้ว ไม่มีอะไรต้องเพิ่ม':'The catalog matches ZORT. There is nothing to add.',
+'ยอดขายไม่เปลี่ยน และ SKU เดิมที่ไม่มีในไฟล์จะยังอยู่':'Sales do not change. Existing SKUs that are not in the files stay.',
+'บันทึกเข้าทะเบียน':'Save to catalog',
+'เพิ่มเข้าทะเบียนแล้ว':'Added to the catalog',
+'เลือกไฟล์สินค้าและไฟล์สินค้าเป็นชุดจาก ZORT รวม 2 ไฟล์ ไฟล์ละไม่เกิน 2 MB':'Choose the ZORT product file and bundle file, two files, up to 2 MB each',
+'เลือกไฟล์สินค้าและไฟล์สินค้าเป็นชุดจาก ZORT รวม 2 ไฟล์':'Choose the ZORT product file and bundle file, two files',
+'ไฟล์นี้ไม่ใช่ไฟล์สินค้าจาก ZORT กรุณาใช้ภาษาไทยใน ZORT แล้วกด Export to Excel ในหน้าสินค้าและหน้าสินค้าเป็นชุด':'This is not a ZORT product file. Set ZORT to Thai, then press Export to Excel on the Products page and the Bundles page',
+'เลือกไฟล์ชนิดเดียวกันซ้ำ ต้องมีไฟล์สินค้า 1 ไฟล์ และไฟล์สินค้าเป็นชุด 1 ไฟล์':'Both files are the same kind. Choose one product file and one bundle file',
+'เลือกให้ครบ 2 ไฟล์ ยังขาดไฟล์จากหน้าสินค้าเป็นชุดของ ZORT':'Choose both files. The file from the ZORT Bundles page is missing',
+'เลือกให้ครบ 2 ไฟล์ ยังขาดไฟล์จากหน้าสินค้าของ ZORT':'Choose both files. The file from the ZORT Products page is missing',
+'เปิดไฟล์ไม่ได้ กรุณาเลือกไฟล์อีกครั้ง':'Cannot open the file. Choose it again'
 };
 
 // Formats from Intl 'th-TH' and short labels that only match a whole text node.

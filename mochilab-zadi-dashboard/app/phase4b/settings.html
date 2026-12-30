@@ -614,6 +614,7 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 
 .ops .ops-sku-switch{display:flex;align-items:center;gap:6px;min-height:44px}.ops .ops-sku-switch input{flex:none}.ops-settings form>.action,.ops-settings form>.ops-tools{margin-top:8px}.ops[data-page=settings] .table-scroll{overscroll-behavior-inline:contain}.ops [aria-disabled=true]{opacity:.55;cursor:default}
 
+.ops-catalog{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:10px}.ops-catalog h3{margin:6px 0;font-size:1em}.ops-catalog p{margin:8px 0;overflow-wrap:anywhere}.ops-catalog .meta a{color:inherit;font-weight:550}.ops .ops-file{position:relative}.ops .ops-file input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}.ops .ops-file:focus-within{outline:2px solid var(--brand);outline-offset:2px}
 .ops .ops-back{display:none}.ops-report-exports{justify-content:flex-end;margin-top:12px}.ops-report-exports a{min-height:44px;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:5px 11px;background:var(--paper);color:var(--brand);font-weight:550;text-decoration:none}.ops-report-exports a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media(max-width:760px){.ops .ops-back{display:inline-flex}.ops #order-detail .ops-card-head{flex-wrap:wrap}.ops #order-detail{scroll-margin-top:10px}.ops-report-exports{justify-content:flex-start}}
 </style>
@@ -639,6 +640,10 @@ Brand marks: Simple Icons, CC0 1.0 (https://github.com/simple-icons/simple-icons
 
 <main class="shell ops" id="operations-main" data-page="settings" tabindex="-1"><div class="ops-heading"><h1>ตั้งค่า</h1></div><p class="ops-status" id="operations-status" role="status"></p><div class="ops-settings">
     <details class="panel" open><summary>ทะเบียนสินค้าและหมวดหมู่</summary>
+      <form data-catalog class="ops-catalog"><h3>เพิ่ม SKU จาก ZORT</h3><p data-catalog-missing hidden></p>
+      <p class="meta">กด Export to Excel ใน ZORT 2 หน้านี้: <a href="https://secure.zortout.com/Product/list" target="_blank" rel="noopener">หน้าสินค้า</a> · <a href="https://secure.zortout.com/Bundle/list" target="_blank" rel="noopener">หน้าสินค้าเป็นชุด</a> แล้วเลือกทั้ง 2 ไฟล์พร้อมกัน</p>
+      <label class="action primary ops-file"><span>เลือกไฟล์ ZORT 2 ไฟล์</span><input type="file" id="catalog-files" accept=".xlsx" multiple></label>
+      <div data-catalog-preview role="status"></div></form>
       <form data-settings="sku"><label class="ops-sku-switch"><input type="checkbox" data-show-all> แสดงทะเบียนทั้งหมด</label><div data-settings-table></div><button class="action primary">บันทึกหมวดหมู่</button></form></details>
     <details class="panel"><summary>กติกาสถานะออเดอร์</summary><form data-settings="statuses"><div data-settings-table></div><div class="ops-tools"><button class="action" type="button" data-add>เพิ่มสถานะ</button><button class="action primary">บันทึกกติกาสถานะ</button></div></form></details>
     <details class="panel"><summary>การจับคู่ช่องทางและ SKU</summary><form data-settings="mappings"><div data-settings-table></div><div class="ops-tools"><button class="action" type="button" data-add>เพิ่มการจับคู่</button><button class="action primary">บันทึกการจับคู่</button></div></form></details>

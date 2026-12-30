@@ -290,14 +290,18 @@ export class StoreCore {
     });
   }
 
-  importSkuCatalog(singlesBytes,bundleBytes) {
+  importSkuCatalog(singlesBytes,bundleBytes,{expectedRevision}={}) {
     const rows=readZortCatalog(singlesBytes,bundleBytes,this.catalogLookup());
     const source={singles:sha256(singlesBytes),bundles:sha256(bundleBytes)};
     return this.write(()=>{
       const {revision,rules}=this.currentRules();
+      if(expectedRevision!==undefined&&expectedRevision!==revision) {
+        throw Object.assign(new Error('มีการเปลี่ยนการตั้งค่า กรุณาโหลดข้อมูลล่าสุดแล้วลองอีกครั้ง'),{status:409});
+      }
       const entries=[...rows.singles,...rows.bundles];
       const existing=this.db.prepare('SELECT payload FROM sku_catalog WHERE sku=?');
-      if (isDeepStrictEqual(rules.skuCatalogSource,source)&&entries.every(row=>
+      // Each ZORT export has a new time stamp, so compare the content and not the file hash.
+      if (rules.skuCatalogSource&&entries.every(row=>
           isDeepStrictEqual(row,JSON.parse(existing.get(row.sku)?.payload??'null')))) return {...rows,duplicate:true,revision};
       const upsert=this.db.prepare('INSERT INTO sku_catalog VALUES (?,?) ON CONFLICT(sku) DO UPDATE SET payload=excluded.payload');
       for(const row of entries) upsert.run(row.sku,JSON.stringify(row));
