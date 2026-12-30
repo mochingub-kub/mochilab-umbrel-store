@@ -39,7 +39,11 @@ function orders(demo){
 }
 function settings(demo){
   return head(title.settings,demo)+`<p class="ops-status" id="operations-status" role="status"></p><div class="ops-settings">
-    <details class="panel" open><summary>ทะเบียนสินค้าและหมวดหมู่</summary>
+    <details class="panel" open><summary>ทะเบียนสินค้าและหมวดหมู่</summary>${demo?'':`
+      <form data-catalog class="ops-catalog"><h3>เพิ่ม SKU จาก ZORT</h3><p data-catalog-missing hidden></p>
+      <p class="meta">กด Export to Excel ใน ZORT 2 หน้านี้: <a href="https://secure.zortout.com/Product/list" target="_blank" rel="noopener">หน้าสินค้า</a> · <a href="https://secure.zortout.com/Bundle/list" target="_blank" rel="noopener">หน้าสินค้าเป็นชุด</a> แล้วเลือกทั้ง 2 ไฟล์พร้อมกัน</p>
+      <label class="action primary ops-file"><span>เลือกไฟล์ ZORT 2 ไฟล์</span><input type="file" id="catalog-files" accept=".xlsx" multiple></label>
+      <div data-catalog-preview role="status"></div></form>`}
       <form data-settings="sku"><label class="ops-sku-switch"><input type="checkbox" data-show-all> แสดงทะเบียนทั้งหมด</label><div data-settings-table>${demo?`<table><thead><tr><th>SKU</th><th>ชื่อสินค้า</th><th>หมวดหมู่</th></tr></thead><tbody>
       <tr><td>DEMO-01</td><td>คุชชั่นซาติน</td><td><input aria-label="หมวดหมู่ DEMO-01" value="เมกอัป"></td></tr>
       <tr><td>DEMO-02</td><td>ลิปทินต์โรส</td><td><input aria-label="หมวดหมู่ DEMO-02" placeholder="ยังไม่ระบุหมวด"></td></tr></tbody></table>`:''}</div><button class="action primary">บันทึกหมวดหมู่</button></form></details>

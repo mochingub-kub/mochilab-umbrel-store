@@ -187,7 +187,7 @@ export function mount(main,signal) {
       root(form).innerHTML=listTable([...keys[kind].map(key=>kind==='channels'&&key==='alias'?'ชื่อช่องทางต้นทาง':names[key]),...(kind==='sku'?[]:['จัดการ'])],items.map(row=>cells(kind,row)));
       [...table(form).rows].forEach((tr,index)=>{if(kind==='sku'){
         tr.dataset.sku=items[index].sku;
-        tr.dataset.observed=String(items[index].observed);
+        tr.dataset.observed=String(items[index].observed||(state.categoryOptions&&!items[index].category));
       }});
       if(kind==='sku'){
         const more=form.querySelector('[data-more-sku]')??document.createElement('button');
@@ -228,11 +228,83 @@ export function mount(main,signal) {
             field.name==='multiplier'?Number(field.value):field.value.trim()]));
       }).filter(row=>kind!=='sku'||row.category!==state.catalog.find(item=>item.sku===row.sku).category);
     }
+    const upload=main.querySelector('form[data-catalog]');
+    const picker=upload.querySelector('#catalog-files'),review=upload.querySelector('[data-catalog-preview]');
+    const changedFields={name:'ชื่อสินค้า',type:'ประเภท',price:'ราคาขาย',cost:'ราคาซื้อ',category:'หมวดหมู่',components:'ของในชุด'};
+    const raw=value=>`<span translate="no">${escaped(value)}</span>`;
+    const codes=rows=>rows.map(row=>raw(row.sku??row)).join(', ');
+    let picked=0;
+    function drawMissing(){
+      const note=upload.querySelector('[data-catalog-missing]'),rows=state.missingSkus??[];
+      note.hidden=!rows.length;
+      note.innerHTML=rows.length?`<b>SKU ที่ขายแล้วแต่ยังไม่อยู่ในทะเบียน</b>: ${codes(rows)}`:'';
+    }
+    const encode=file=>new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.slice(reader.result.indexOf(',')+1));
+      reader.onerror=()=>reject(new Error('เปิดไฟล์ไม่ได้ กรุณาเลือกไฟล์อีกครั้ง'));
+      reader.readAsDataURL(file);
+    });
+    const send=(files,revision,apply)=>request('/api/settings/catalog',{method:'POST',headers:{'Content-Type':'application/json','X-Zadi-Settings':'1'},
+      body:JSON.stringify({revision,files,apply})});
+    function reviewTable({added,changed,uncategorized,resolved,stillMissing}){
+      const lines=[];
+      if(resolved.length) lines.push(`<p><b>SKU ที่หายไปและจะพบแล้ว</b>: ${codes(resolved)}</p>`);
+      if(stillMissing.length) lines.push(`<p><b>SKU ที่ยังไม่มีในไฟล์ ZORT นี้</b>: ${codes(stillMissing)}</p>`);
+      if(uncategorized.length) lines.push(`<p><b>ต้องเลือกหมวดหมู่เองหลังเพิ่ม</b>: ${codes(uncategorized)}</p>`);
+      if(added.length) lines.push('<p><b>รายการใหม่</b></p><div class="table-scroll">'+listTable(['SKU','ชื่อสินค้า','ของในชุด'],added.map(row=>[raw(row.sku),raw(row.name),
+        row.bundle?raw(row.components.map(part=>part.sku+' × '+part.quantity).join(', ')):'—']))+'</div>');
+      if(changed.length) lines.push('<p><b>รายการที่ข้อมูลเปลี่ยน</b></p><div class="table-scroll">'+listTable(['SKU','ชื่อสินค้า','สิ่งที่เปลี่ยน'],changed.map(row=>[raw(row.sku),raw(row.name),
+        row.fields.map(field=>changedFields[field]).join(', ')]))+'</div>');
+      return lines.join('');
+    }
+    picker.addEventListener('change',async()=>{
+      const id=++picked,chosen=[...picker.files];
+      review.textContent='';
+      if(!chosen.length||!state) return;
+      if(chosen.length>2||chosen.some(file=>file.size>2*1024*1024)){
+        review.textContent='เลือกไฟล์สินค้าและไฟล์สินค้าเป็นชุดจาก ZORT รวม 2 ไฟล์ ไฟล์ละไม่เกิน 2 MB';
+        return;
+      }
+      review.textContent='กำลังตรวจไฟล์';
+      try{
+        const files=await Promise.all(chosen.map(encode)),revision=state.revision;
+        const {preview}=await send(files,revision,false);
+        if(signal.aborted||id!==picked) return;
+        if(!preview.added.length&&!preview.changed.length){
+          review.innerHTML='<p>ทะเบียนตรงกับ ZORT แล้ว ไม่มีอะไรต้องเพิ่ม</p>'+reviewTable(preview);
+          return;
+        }
+        review.innerHTML=reviewTable(preview)+`<p class="meta">ยอดขายไม่เปลี่ยน และ SKU เดิมที่ไม่มีในไฟล์จะยังอยู่</p><div class="ops-tools"><button class="action primary" type="button" data-catalog-apply>บันทึกเข้าทะเบียน</button>${button('ยกเลิก','data-catalog-cancel')}</div>`;
+        const buttons=[...review.querySelectorAll('button')];
+        review.querySelector('[data-catalog-cancel]').addEventListener('click',()=>{picked++;picker.value='';review.textContent='';});
+        review.querySelector('[data-catalog-apply]').addEventListener('click',async()=>{
+          buttons.forEach(item=>{item.disabled=true;});
+          picker.disabled=true;
+          output.textContent='กำลังบันทึกการตั้งค่า';
+          try{
+            const result=await send(files,revision,true);
+            if(signal.aborted) return;
+            state=result.settings;
+            draw(forms.find(form=>form.dataset.settings==='sku'));
+            drawMissing();
+            picker.value='';
+            review.innerHTML='<p>เพิ่มเข้าทะเบียนแล้ว</p>'+(preview.uncategorized.length?`<p><b>ต้องเลือกหมวดหมู่เองในตารางด้านล่าง</b>: ${codes(preview.uncategorized)}</p>`:'');
+            output.textContent='บันทึกแล้ว · รุ่น '+state.revision;
+          }catch(error){
+            output.textContent=error.message;
+            buttons.forEach(item=>{item.disabled=false;});
+          }finally{picker.disabled=false;}
+        });
+      }catch(error){if(id===picked) review.textContent=error.message;}
+    });
+    upload.addEventListener('submit',event=>event.preventDefault());
     async function initialize(){
       output.textContent='กำลังโหลดการตั้งค่า';
       try{
         state=await request('/api/settings');
         forms.forEach(draw);
+        drawMissing();
         output.textContent='';
       }catch(error){output.textContent=error.message;}
     }

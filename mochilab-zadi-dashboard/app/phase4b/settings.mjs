@@ -3,6 +3,7 @@ import {categorizedCatalog} from '../phase1/catalog-view.mjs';
 import {salesHeaders,optionalSalesHeaders} from '../phase1/sales-file.mjs';
 import {CHANNELS} from '../review-20261112/test-source/lib/engine.mjs';
 import {bad} from './orders.mjs';
+import {missingSkus} from './catalog-upload.mjs';
 
 export function settings(store) {
   const {rules,revision}=store.currentRules();
@@ -18,7 +19,7 @@ export function settings(store) {
       ...(currentCatalog?{mixedCategory:!!item.mixedCategory}:{} )};
   });
   const fieldOptions=Object.fromEntries(Object.entries(salesHeaders).map(([source,headers])=>[source,[...headers,...optionalSalesHeaders[source]]]));
-  return {revision,catalog,...(currentCatalog?{categoryOptions:categories}:{}),statuses:rules.statuses,mappings:rules.mappings,fields:rules.fieldAliases??[],channels:rules.sourceChannels??[],fieldOptions};
+  return {revision,catalog,missingSkus:missingSkus(store.db),...(currentCatalog?{categoryOptions:categories}:{}),statuses:rules.statuses,mappings:rules.mappings,fields:rules.fieldAliases??[],channels:rules.sourceChannels??[],fieldOptions};
 }
 const short=(value,max=150)=>typeof value==='string'&&value.trim()&&value.trim().length<=max;
 function fields(entries) {
